@@ -1,0 +1,258 @@
+# Per-version engine data for gi-dlss. Procedure for a new game version: docs/UPDATING.md.
+# Patterns: IDA-style hex, ?? wildcards, unique in the decrypted image. Start = match + offset.
+
+[[version]]
+game_version = "7.2.0"
+exe_size = 451130280
+
+[version.functions.fsr2_render]
+# UnityEngine.Rendering.PostProcessing.FFX_FSR2.Render(PostProcessRenderContext)
+pattern = "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC B8 02 00 00 0F 29 BC 24 A0 02 00 00"
+rva = 0x6F224E0
+required = true
+
+[version.functions.fsr2_configure_jittered_projection_matrix]
+# FFX_FSR2.ConfigureJitteredProjectionMatrix(Camera); prologue is not unique, match starts at +14
+pattern = "44 0F 29 94 24 30 01 00 00 44 0F 29 8C 24 20 01 00 00 44 0F 29 84 24 10 01 00 00 0F 29 BC 24 00 01 00 00 0F 29 B4 24 F0 00 00 00 48 85 D2"
+offset = -14
+rva = 0x6F1E780
+required = true
+
+[version.functions.fsr2_update_uniform_params]
+# FFX_FSR2.UpdateUniformParams(Camera)
+pattern = "56 57 53 48 83 EC 50 44 0F 29 44 24 40 0F 29 7C 24 30 0F 29 74 24 20 48 89 D7 48 89 CE F3 0F 10 71 20"
+rva = 0x6F23700
+required = false
+
+[version.functions.post_process_layer_reset_history]
+# PostProcessLayer.ResetHistory()
+pattern = "55 56 48 83 EC 68 48 8D 6C 24 60 48 C7 45 F8 FE FF FF FF 48 89 4D E8 48 8B 81 30 02 00 00"
+rva = 0x71B8620
+required = false
+
+[version.functions.post_process_layer_on_pre_cull]
+# PostProcessLayer.OnPreCull()
+pattern = "41 56 56 57 55 53 48 81 EC 10 02 00 00 44 0F 29 84 24 00 02 00 00"
+rva = 0x71B4250
+required = false
+
+[version.functions.post_process_layer_render]
+# PostProcessLayer.Render(PostProcessRenderContext)
+pattern = "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 78 03 00 00 48 89 D7"
+rva = 0x71B6840
+required = false
+
+[version.functions.camera_set_use_jittered_projection_matrix_for_transparent_rendering]
+# Native body behind the icall thunk at 0x1A251B30 (a bare jmp); FSR 2 calls this body directly
+pattern = "48 89 5C 24 08 57 48 83 EC 20 0F B6 FA 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B 5C 24 30 40 84 FF 0F 95 C1 88 88 C7 0F 00 00"
+rva = 0x14691C0
+required = false
+
+[version.functions.camera_reset_vp_matrix_to_current_in_next_frame]
+# Native body of Camera.ResetVPMatrixToCurrentInNextFrame (thunk 0x1A251F80), sets camera +0x3828
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? C6 80 28 38 00 00 01"
+rva = 0x1469E00
+required = false
+
+[version.functions.settings_update_view]
+# ABOBEFKCDJB.UpdateView() (settings context), tail-called from OLGAOPDJCBM.Tick
+pattern = "56 48 83 EC 20 48 89 CE 80 3D ?? ?? ?? ?? 00 75 ?? 80 3D ?? ?? ?? ?? 00 75 ?? 83 BE 4C 05 00 00 01"
+rva = 0xD4821B0
+required = false
+
+[version.functions.settings_close_page]
+# ABOBEFKCDJB.ClosePage(); prologue is not unique, match starts at +1
+pattern = "48 83 EC 20 48 89 CE 80 3D ?? ?? ?? ?? 00 74 ?? 80 3D ?? ?? ?? ?? 00 0F 85 ?? ?? ?? ?? 48 89 F1 E8 ?? ?? ?? ?? 84 C0 74 ?? 48 8B 0D"
+offset = -1
+rva = 0xD47CC20
+required = false
+
+[version.functions.settings_graphics_build]
+# ABOBEFKCDJB.EPBMOKFNMCO(): ClearGraphicSettingGroups, then builds the Graphics tab's groups
+pattern = "56 48 83 EC 20 48 89 CE 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 00 0F 85 ?? ?? ?? ?? 48 8B 8E E8 02 00 00 48 85 C9 0F 84 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 86 A8 04 00 00"
+rva = 0xD48A240
+required = false
+
+[version.functions.settings_dropdown_bind]
+# ABOBEFKCDJB.OHLIIIAOFJD(row, OJBCBBBGDMN type, List<string>): fills one Custom graphics dropdown
+pattern = "41 56 56 57 55 53 48 83 EC 30 4C 89 CE 44 89 C5 48 89 D7 49 89 CE 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 00 0F 85 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 85 C0 0F 84 ?? ?? ?? ?? 48 89 C3 4C 89 70 10 89 68 18 48 85 F6 0F 84 ?? ?? ?? ?? 83 7E 18 00 0F 8E ?? ?? ?? ?? 48 85 FF"
+rva = 0xD47FCC0
+required = false
+
+[version.functions.settings_value_changed]
+# ABOBEFKCDJB.INPPOCDMDLO(int index, OJBCBBBGDMN type); KGFCMMHMMLP's copy at 0x84F7010 is byte-identical
+pattern = "41 56 56 57 53 48 83 EC 28 44 89 C7 89 D3 49 89 CE 80 3D ?? ?? ?? ?? 00 0F 85 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 80 B9 C7 00 00 00 00 0F 84"
+rva = 0xD4A06F0
+required = false
+
+[version.functions.render_scale_get]
+# MAEPPPPNGJD.AOCMNBHCEGE(): stored Render Resolution scale, the only reader for every apply
+pattern = "56 57 48 83 EC 48 0F 29 74 24 30 C7 44 24 2C 00 00 00 00"
+rva = 0x9EAF730
+required = false
+
+[version.functions.render_scale_apply]
+# CNIOMGKAIJM.BCBLMHLOOFF(): Camera.main layer scale <- AOCMNBHCEGE() via FICEFMMIEKA
+pattern = "56 48 83 EC 30 0F 29 74 24 20 80 3D ?? ?? ?? ?? 00 0F 85 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 80 B9 C7 00 00 00 00 0F 84 ?? ?? ?? ?? E8 ?? ?? ?? ??"
+rva = 0x11D3F720
+required = false
+
+[version.functions.graphic_setting_get]
+# DMLIPKCKBNL.KEKDFKOAMGF(OJBCBBBGDMN): stored value of one graphics setting
+pattern = "56 57 53 48 83 EC 20 89 CE 80 3D ?? ?? ?? ?? 00 48 8B 05 ?? ?? ?? ?? 0F 85 ?? ?? ?? ?? 48 8B B8 80 FE 00 00"
+rva = 0x8C23F90
+required = false
+
+[version.functions.graphic_setting_index]
+# CNIOMGKAIJM.KMFKHGLKGHC.AFOGBJCGKNM(value, OJBCBBBGDMN): dropdown index of a stored value, as the fill uses
+pattern = "55 56 57 48 83 EC 60 48 8D 6C 24 60 48 C7 45 F0 FE FF FF FF 89 D6 89 4D EC"
+rva = 0x1439A600
+required = false
+
+[version.functions.unity_set_target_frame_rate]
+# native Application::SetTargetFrameRate, `mov [rip+X], ecx; ret`; its getter sits 16 bytes before
+pattern = "8B 05 ?? ?? ?? ?? C3 CC CC CC CC CC CC CC CC CC 89 0D ?? ?? ?? ?? C3"
+offset = 16
+rva = 0x16BA230
+required = false
+
+[version.functions.unity_get_vsync_count]
+# native QualitySettings.get_vSyncCount (icall thunk 0x1A277C70 is a bare jmp here): level [+0x40][+0x5C] +0x6C
+pattern = "48 83 EC 28 E8 ?? ?? ?? ?? 48 63 48 5C 48 8B 40 40 48 69 D1 B0 01 00 00 8B 44 02 6C 48 83 C4 28 C3"
+rva = 0x98AB80
+required = false
+
+[version.functions.unity_set_vsync_count]
+# native QualitySettings.set_vSyncCount(int), 0x30 after the getter; MAEPPPPNGJD.OJNOEONDIGH calls it for type 7
+pattern = "48 83 EC 28 E8 ?? ?? ?? ?? 48 63 48 5C 48 8B 40 40 48 69 D1 B0 01 00 00 8B 44 02 6C 48 83 C4 28 C3 CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC 40 53 48 83 EC 20 8B D9 E8 ?? ?? ?? ?? 48 8B C8 8B D3 48 83 C4 20 5B E9"
+offset = 48
+rva = 0x98ABB0
+required = false
+
+[version.settings_menu]
+context_view = 0x2E8             # ABOBEFKCDJB.EIBHHLHHNHC (MonoSettingPage)
+context_selected_tab = 0x54C     # ABOBEFKCDJB.HJEHIFBDBPB
+context_navigation_rows = 0x4A8  # ABOBEFKCDJB.FJEGKMEIFCL (List<MonoBaseSettingItem>)
+page_title = 0x50                # MonoSettingPage._settingTabTitle
+page_tabs = 0x58                 # MonoSettingPage._settingCategoryTabs
+page_other_list = 0xA0           # MonoSettingPage._otherSetting
+page_graphics_list = 0x78        # MonoSettingPage._graphicSetting; shown row 0 is the "Graphics" group
+tabs_buttons = 0x18              # MonoTabGroup._buttons
+list_shown_rows = 0x40           # MonoReusableList.KKKINNPEKLL
+group_slider_preprocess = 0xA0   # MonoSettingGroup.onSliderSettingPreprocess
+other_tab_index = 8
+graphics_tab_index = 2
+fps_setting_type = 1             # OJBCBBBGDMN.TargetFrameRate
+text_language = 0x5870BE0        # data RVA of PBNJKAMEJAI.GKJCGMHJLHM (i32 DCIIBLHGNIN), 0 before its cctor
+render_resolution_type = 2       # OJBCBBBGDMN.RenderResolution
+anti_aliasing_type = 8           # OJBCBBBGDMN.AntiAliasing
+aa_fsr2_value = 1                # KEKDFKOAMGF(AntiAliasing) for FSR 2: saved AA index while DLSS ran at 0.8
+setting_active = 0x30            # MonoBaseSettingItem.ADHFKEKHBBJ, written by SetSettingActive
+setting_description = 0x38       # MonoDropdownSetting._description (Text)
+vsync_setting_type = 7           # OJBCBBBGDMN.VSync; the game applies (stored value == 2) as vSyncCount 1
+
+[version.methods]
+# Managed method RVAs from dump.cs, called natively with a null MethodInfo
+object_get_type = 0x19B37C50                       # System.Object.GetType()
+activator_create_instance = 0x19AC5B20             # System.Activator.CreateInstance(Type)
+array_create_instance = 0x19CA02E0                 # System.Array.CreateInstance(Type, int)
+string_fast_allocate = 0x19ADF130                  # System.String.FastAllocateString(int)
+object_op_implicit = 0x1A258F80                    # UnityEngine.Object.op_Implicit(Object)
+object_get_name = 0x1A258CF0                       # UnityEngine.Object.get_name()
+object_set_name = 0x1A258D00                       # UnityEngine.Object.set_name(string)
+object_destroy = 0x1A258C10                        # UnityEngine.Object.Destroy(Object)
+object_instantiate = 0x1A259250                    # UnityEngine.Object.Instantiate(Object, Transform)
+component_get_game_object = 0x1A2626B0             # Component.get_gameObject()
+component_get_transform = 0x1A262690               # Component.get_transform()
+component_get_component = 0x1A2626E0               # Component.GetComponent(Type)
+component_get_components_in_children = 0x1A262850  # Component.GetComponentsInChildren(Type, bool)
+game_object_get_active_self = 0x1A241710           # GameObject.get_activeSelf()
+game_object_get_active_in_hierarchy = 0x1A241720   # GameObject.get_activeInHierarchy()
+game_object_set_active = 0x1A241700                # GameObject.SetActive(bool)
+transform_get_parent = 0x1A25A8D0                  # Transform.get_parent()
+transform_get_child_count = 0x1A25E450             # Transform.get_childCount()
+transform_get_child = 0x1A25E5B0                   # Transform.GetChild(int)
+transform_get_sibling_index = 0x1A25E4A0           # Transform.GetSiblingIndex()
+transform_set_sibling_index = 0x1A25E490           # Transform.SetSiblingIndex(int)
+transform_set_as_last_sibling = 0x1A25E480         # Transform.SetAsLastSibling()
+transform_find = 0x1A25E4B0                        # Transform.Find(string)
+selectable_get_interactable = 0x1A3380E0           # UI.Selectable.get_interactable()
+selectable_set_interactable = 0x1A3380F0           # UI.Selectable.set_interactable(bool)
+selectable_get_is_pointer_down = 0x1A3383F0        # UI.Selectable.get_isPointerDown()
+selectable_get_is_pointer_inside = 0x1A3383D0      # UI.Selectable.get_isPointerInside()
+text_get_text = 0x1A33FE50                         # UI.Text.get_text(), virtual but never overridden here
+text_set_text = 0x1A33FE60                         # UI.Text.set_text(string)
+option_data_get_text = 0x1A348E30                  # UI.Dropdown.OptionData.get_text()
+option_data_set_text = 0x1A348E40                  # UI.Dropdown.OptionData.set_text(string)
+dropdown_get_value = 0x1A334BC0                    # UI.Dropdown.get_value()
+dropdown_set_value = 0x1A334BD0                    # UI.Dropdown.set_value(int)
+dropdown_refresh_shown_value = 0x1A334950          # UI.Dropdown.RefreshShownValue()
+dropdown_get_options = 0x1A334B40                  # UI.Dropdown.get_options()
+dropdown_clear_options = 0x1A335440                # UI.Dropdown.ClearOptions()
+dropdown_get_caption_text = 0x1A334AC0             # UI.Dropdown.get_captionText()
+dropdown_get_on_value_changed = 0x1A334B90         # UI.Dropdown.get_onValueChanged()
+dropdown_extension_has_dropdown_list = 0x9FAAA60   # MonoDropdownExtention.HasDropdownList()
+dropdown_extension_hide = 0x9FA98B0                # MonoDropdownExtention.Hide()
+unity_event_remove_all_listeners = 0x1A256940      # UnityEventBase.RemoveAllListeners()
+tab_group_update_select = 0xB859F40                # MonoTabGroup.UpdateSelect(int)
+setting_page_add_other_group = 0x10E1CBF0          # MonoSettingPage.AddOtherSettingGroup()
+reusable_list_remove = 0xA004880                   # MonoReusableList.Remove(MonoReusableListItem)
+setting_group_set_title = 0x11A17F30               # MonoSettingGroup.set_title(string)
+setting_group_clear_all = 0x11A18020               # MonoSettingGroup.ClearAll()
+setting_group_add_dropdown = 0x11A18460            # MonoSettingGroup.AddDropdownSetting(bool, bool)
+dropdown_setting_get_dropdown = 0xF46FEF0          # MonoDropdownSetting.get_dropdown()
+dropdown_setting_set_description = 0xF46FFC0       # MonoDropdownSetting.set_description(string)
+setting_item_set_active = 0xB7C6420                # MonoBaseSettingItem.SetSettingActive(bool)
+graphic_setting_labels = 0x1439A520                # CNIOMGKAIJM.KMFKHGLKGHC.KJCHMOPHGDK(OJBCBBBGDMN): List<string> or null
+
+[version.fsr2_fields]
+jitter_spread = 0x10
+force_jitter = 0x14
+downscale_ratio = 0x20
+jitter = 0x24
+reset_history = 0x48
+history_ping_pong = 0x4C
+frame_index = 0x50
+jitter_phase_count = 0x54
+render_size = 0x58
+max_render_size = 0x60
+display_size = 0x68
+
+[version.shaders]
+# DXBC hashes (container bytes 4..20) of the pixel shaders gi-dlss keys on; capture procedure in docs/UPDATING.md
+fsr2_pass = "31bfa1159f86012c20cd8c7ec4dfaea9"
+camera_motion = "e6798243e1ec2757584f4282620bdf02"
+final_blit = "e9d4f58a5225108069755b3ace932627"
+smaa_prepass = [
+    "2a2fcb926e1110744c6402b2832af2ab",
+    "25d79a0ea44f1391cc18e805cbfaafdc",
+    "cb7767490550125da5d96ee82c08e96d",
+    "51812eccc671890df28e439f27869c74",
+]
+# world-space UI (Unity UI InScene): names, titles, marks, reaction text; redirected to display res
+world_ui = ["056ee58e14889bce590bbb50a8245db4"]
+# FSR 2 pass: PS t-slots, RT index of the history colour it writes, cbuffer slot and byte offsets
+fsr2_color_slot = 0
+fsr2_depth_slot = 2
+fsr2_motion_slot = 3
+fsr2_previous_history_slot = 6
+fsr2_output_target = 1
+fsr2_constants_slot = 0
+fsr2_render_size_offset = 416
+fsr2_display_size_offset = 432
+fsr2_jitter_offset = 448
+# camera motion pass: _NonJitteredVP / _PreviousVP in cb0, UnityPerCamera in cb1
+motion_constants_slot = 0
+motion_view_proj_offset = 32
+motion_previous_view_proj_offset = 96
+camera_constants_slot = 1
+camera_position_offset = 80
+camera_projection_params_offset = 96
+
+[version.notes]
+source = "Patterns generated with gi_dlss_sigscan --suggest on the 7.2.0 memory image (dist/logs/GenshinImpact.dump); names and RVAs from gitool-pass1/dump.cs"
+image = "The 7.2.0 on-disk exe has plaintext .text and il2cpp sections, byte-identical to the running image; only .rdata, .data and .upx0 differ at runtime"
+fsr2_reset_history = "FFX_FSR2.ResetHistory 0x6F1E330 is 13 bytes (sets m_ResetHistory = 1 and zeroes m_FrameIndex and m_JitterPhaseCount), too short for a unique pattern; hook PostProcessLayer.ResetHistory instead"
+render_call_site = "PostProcessLayer.Render calls FFX_FSR2.Render once, at RVA 0x71B790B"
+jitter_call_site = "PostProcessLayer.OnPreCull calls ConfigureJitteredProjectionMatrix at RVA 0x71B4BBF (Prepare is inlined there)"
+cut_candidates = "Unverified transition hooks from dump.cs: ManagerController.ClearInLevelManagersOnPlayerTransfer 0x71535A0, ClearGlobalManagersOnLevelDestroy 0x71536E0, WorldShiftManager.UpdateAllAgentPosition 0x70FA760, CriWare.CriMana.Player.Start 0x717C410 / Stop 0x717C850, MoleMole.Miscs.PauseLevelTime 0x131E46E0, MoleMole.Miscs.IsInLoadingScene 0x131EE6C0, Cinemachine.PostFX.CinemachinePostProcessing.OnCameraCut 0x6E87E50"

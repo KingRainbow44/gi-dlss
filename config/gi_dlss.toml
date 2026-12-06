@@ -1,0 +1,85 @@
+# gi-dlss settings, kept in %APPDATA%\Genshin Impact\gidlss\config.toml. Relative paths below resolve
+# against the data folder %LOCALAPPDATA%\Genshin Impact\gidlss (NVIDIA files, logs), not this one.
+
+[general]
+# Settings > Graphics > DLSS in game. false: the game's own Anti-Aliasing, no frame generation and no DLSS tab;
+# the game still presents through gi-dlss and the frame rate cap keeps working. Applies live.
+# While DLSS runs it sets the game's Anti-Aliasing to FSR 2 (hiding that row) and keeps the old value in
+# saved_anti_aliasing, put back at the next Settings > Graphics visit after DLSS is turned off.
+enabled = true
+
+[upscaler]
+enabled = true
+# dlaa, quality, balanced, performance, ultra_performance; with Anti-Aliasing on FSR 2 this also sets
+# the game's Render Resolution (greyed in Settings), an unknown value means quality
+mode = "quality"
+# default, j, k, l, m
+preset = "default"
+auto_exposure = false
+# DLSS reads the frame before the game's SMAA, which only fights the temporal reconstruction
+skip_smaa_prepass = true
+# jitter tuning, verified on 7.2.0; see docs/FINDINGS-7.2.md before changing
+center_jitter = true
+jitter_sign = [-1.0, -1.0]
+# history resets when the camera jumps farther than this in one frame (metres)
+cut_distance = 30.0
+# draws NPC names, titles and world markers at display resolution after DLSS; applies live
+world_ui_display_res = true
+
+[frame_generation]
+enabled = true
+# presented frames per rendered frame: 2 = frame generation, more = multi frame generation (RTX 50);
+# up to 6 with unlock_mfg below
+multiplier = 2
+# gi-dlss picks the lowest multiplier, up to the GPU maximum, that holds Target FPS (or just under
+# refresh) and caps rendering at target / multiplier; x1 when the GPU reaches the target alone
+dynamic = false
+# with dynamic: NVIDIA's own Dynamic MFG picks instead (driver 595.41+), kept for comparison
+nvidia_dynamic = false
+# off, on, boost; applies live
+reflex = "on"
+# redraws the HUD into DLSS-G's UI buffer so the scene behind translucent HUD interpolates cleanly
+ui_buffer = true
+ui_recomposition = false
+show_indicator = false
+# RTX 40 only: patches gi-dlss's own NVIDIA DLLs in memory to allow multiplier 3-6, unsupported by NVIDIA (README)
+unlock_mfg = false
+
+[display]
+# Settings > Graphics > Target FPS in game. Displayed fps (generated frames count), 0 = unlimited;
+# absent = the game's own FPS setting. Applies live.
+# target_fps = 120
+# Target FPS's VSync and Dynamic (VRR) entries, which replace the game's V-Sync row while DLSS is on:
+# off, vsync, vrr (tearing allowed, held just under refresh). Absent = the game's V-Sync, saved on first run.
+# sync = "off"
+
+[trace]
+enabled = false
+dump_shaders = false
+frames = 1
+
+[diagnostics]
+# kill switches for frame generation troubleshooting, all applied live except dred
+# false: no frame generation inputs while the game's own FSR 2 runs (Upscaler off), so FG stays off
+fg_with_vanilla_fsr2 = true
+# presents DLSS-G stays off after it engages, the window or render size changes or DLSS turns on/off; 0 = none
+engage_delay_frames = 8
+# always or never: whether the D3D12 queue waits for DLSS-G to finish reading a frame's inputs
+wait_dlssg_fence = "always"
+# true: turning the Upscaler off keeps the DLSS feature loaded (unused) instead of releasing it
+keep_dlss_feature_when_off = false
+# false: DLSS-G frees its resources whenever it turns off
+retain_dlssg_resources = true
+# shared textures are freed only after DLSS-G's own fence has passed them too
+defer_free_on_dlssg_fence = true
+# D3D12 device removed extended data (breadcrumbs, page fault) for the log after a GPU crash; restart to apply
+dred = true
+# per-pass breadcrumbs dumped to the log when the GPU is lost
+breadcrumbs = true
+# false: the debug overlay never draws, even when shown
+overlay = true
+
+[paths]
+streamline = "streamline"
+ngx = "ngx"
+logs = "logs"
