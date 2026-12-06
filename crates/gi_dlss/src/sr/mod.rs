@@ -35,6 +35,30 @@ pub enum DrawAction {
     WorldUi,
 }
 
+/// Which side of the game's FSR 2 draw a call to `replace_fsr2` runs on.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Phase {
+    Before,
+    After,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Work {
+    Evaluate,
+    CreateFeature,
+    Vanilla,
+}
+
+/// Only an evaluate with a ready feature precedes the game's draw; the rest waits for it.
+fn plan(phase: Phase, wants_dlss: bool, ready: bool, fg_with_vanilla_fsr2: bool) -> Option<Work> {
+    match phase {
+        Phase::Before => ready.then_some(Work::Evaluate),
+        Phase::After if ready => None,
+        Phase::After if wants_dlss => Some(Work::CreateFeature),
+        Phase::After => fg_with_vanilla_fsr2.then_some(Work::Vanilla),
+    }
+}
+
 struct Textures {
     texture: ID3D11Texture2D,
     uav: ID3D11UnorderedAccessView,
@@ -98,7 +122,8 @@ struct Upscaler {
     device_lost: bool,
     instances: HashMap<(usize, usize), Instance>,
     retiring: Vec<Retiring>,
-    failures: HashMap<(usize, usize), Failure>,
+    /// Keyed by instance and dlss_enabled, so a DLSS failure leaves the vanilla fallback running.
+    failures: HashMap<((usize, usize), bool), Failure>,
     fits: HashMap<((u32, u32), (u32, u32), i32), bool>,
     reported: HashSet<String>,
     frame: u64,
@@ -241,14 +266,15 @@ pub fn on_draw(context: *mut c_void, s: &mut ContextState) -> DrawAction {
         }
         ShaderRole::FinalBlit => DrawAction::RunThenNotify,
         ShaderRole::Fsr2 => {
-            if replace_fsr2(context, s) {
+            if replace_fsr2(context, s, Phase::Before) {
                 DrawAction::Skip
             } else {
                 world_ui::on_vanilla_fsr2(s.ps_srv.get(crate::profile::get().fsr2_color_slot).copied().unwrap_or(0));
                 if !crate::config::get().general.enabled {
                     return DrawAction::Run;
                 }
-                fsr2_crumb(context, s, crate::diag::Pass::Fsr2VanillaBefore);
+                // CPU only: no GPU work of ours may precede a game draw we let run.
+                crate::diag::crumb(crate::diag::Pass::Fsr2VanillaBefore, viewport_size(s), 0);
                 DrawAction::RunThenNotify
             }
         }
@@ -256,17 +282,18 @@ pub fn on_draw(context: *mut c_void, s: &mut ContextState) -> DrawAction {
     }
 }
 
-fn fsr2_crumb(context: *mut c_void, s: &ContextState, pass: crate::diag::Pass) {
-    if let Some(context) = unsafe { ID3D11DeviceContext::from_raw_borrowed(&context) } {
-        crate::diag::crumb_gpu(context, pass, (s.viewport[2] as u32, s.viewport[3] as u32), 0);
-    }
+fn viewport_size(s: &ContextState) -> (u32, u32) {
+    (s.viewport[2] as u32, s.viewport[3] as u32)
 }
 
 /// Runs after a draw that asked for RunThenNotify: the game's own FSR 2, or the final blit's pre-UI frame.
 pub fn after_draw(context: *mut c_void, s: &ContextState) {
     let Some(role) = s.ps.as_ref().map(|ps| ps.role) else { return };
     if role == ShaderRole::Fsr2 {
-        fsr2_crumb(context, s, crate::diag::Pass::Fsr2VanillaAfter);
+        if let Some(context_ref) = unsafe { ID3D11DeviceContext::from_raw_borrowed(&context) } {
+            crate::diag::crumb_gpu(context_ref, crate::diag::Pass::Fsr2VanillaAfter, viewport_size(s), 0);
+        }
+        replace_fsr2(context, s, Phase::After);
         return;
     }
     if role != ShaderRole::FinalBlit || s.rtv[0] == 0 {
@@ -444,7 +471,8 @@ pub fn on_present(swap_chain: *mut c_void) {
     }
 }
 
-fn replace_fsr2(context: *mut c_void, s: &ContextState) -> bool {
+/// Before: DLSS in place of the draw plus bookkeeping. After: everything else, on a kept draw.
+fn replace_fsr2(context: *mut c_void, s: &ContextState, phase: Phase) -> bool {
     let profile = crate::profile::get();
     let constants = s.ps_cb.get(profile.fsr2_constants_slot).copied().unwrap_or(0);
     let Some(bytes) = s.shadow(constants) else {
@@ -493,18 +521,24 @@ fn replace_fsr2(context: *mut c_void, s: &ContextState) -> bool {
         }
     }
     let upscaler = guard.as_mut().unwrap();
-    if !std::mem::replace(&mut upscaler.fsr2_seen, true) && upscaler.fsr2_render.replace(render).is_some_and(|old| old != render) {
+    if phase == Phase::Before
+        && !std::mem::replace(&mut upscaler.fsr2_seen, true)
+        && upscaler.fsr2_render.replace(render).is_some_and(|old| old != render)
+    {
         upscaler.shadows_stale = true;
     }
     if !upscaler.config.general.enabled {
         return false;
     }
-    let chain = std::mem::take(&mut upscaler.smaa_chain);
     let same_device = unsafe { context_ref.GetDevice() }.is_ok_and(|d| d.as_raw() == upscaler.device.as_raw());
     let replaced = same_device && {
         let inputs = FsrInputs { color, depth, motion, render, display, jitter_uv: jitter, output: &output, previous: previous.as_ref(), key };
-        unsafe { upscaler.process(context_ref, &inputs) }
+        unsafe { upscaler.process(context_ref, &inputs, phase) }
     };
+    if phase == Phase::After {
+        return false;
+    }
+    let chain = std::mem::take(&mut upscaler.smaa_chain);
     let color_resource = unsafe { describe::view_resource(color as *mut c_void) }.map_or(0, |r| r.as_raw() as usize);
     if replaced && chain.contains(&color_resource) {
         upscaler.smaa_replaced.extend(chain);
@@ -876,20 +910,18 @@ impl Upscaler {
         }
     }
 
-    unsafe fn process(&mut self, context: &ID3D11DeviceContext, inputs: &FsrInputs) -> bool {
+    fn failed(&self, key: (usize, usize), settings: &Settings) -> bool {
+        self.failures.get(&(key, settings.dlss_enabled)).is_some_and(|f| f.settings == *settings)
+    }
+
+    /// Decides on the CPU whether this phase has work, so none of ours precedes a kept draw.
+    unsafe fn process(&mut self, context: &ID3D11DeviceContext, inputs: &FsrInputs, phase: Phase) -> bool {
         if self.device_lost {
             return false;
         }
         let config = self.config.clone();
-        let _own = OwnWork::begin();
-        let Some(_state) = (unsafe { StateSwap::begin(context, &self.own_state) }) else { return false };
-        unsafe { self.process_in_own_state(context, inputs, &config) }
-    }
-
-    unsafe fn process_in_own_state(&mut self, context: &ID3D11DeviceContext, inputs: &FsrInputs, config: &crate::config::Config) -> bool {
-        unsafe { self.ensure_runtime(config) };
         let Some(color_srgb) = (unsafe { self.color_srgb(inputs) }) else { return false };
-        let settings = Settings {
+        let dlss = Settings {
             render: inputs.render,
             display: inputs.display,
             quality: self.quality_for(inputs.render, inputs.display),
@@ -897,18 +929,37 @@ impl Upscaler {
             dlss_enabled: config.upscaler.enabled,
             auto_exposure: config.upscaler.auto_exposure,
         };
-        if self.failures.get(&inputs.key).is_some_and(|f| f.settings == settings) {
+        // NGX comes up at present: init here would touch the context ahead of a kept draw.
+        let wants_dlss = dlss.dlss_enabled && is_available() && !self.failed(inputs.key, &dlss);
+        let ready = wants_dlss && self.instances.get(&inputs.key).is_some_and(|i| i.settings == dlss && i.feature.is_some());
+        // fg_with_vanilla_fsr2=false: no prepare or FG inputs on frames the game's FSR 2 draws.
+        let Some(work) = plan(phase, wants_dlss, ready, config.diagnostics.fg_with_vanilla_fsr2) else { return false };
+        let settings = if work == Work::Vanilla { Settings { dlss_enabled: false, ..dlss } } else { dlss };
+        if self.failed(inputs.key, &settings) {
             return false;
         }
-        // The game's FSR 2 runs right after us here; this switch keeps prepare and FG inputs out of it.
-        if !settings.dlss_enabled && !config.diagnostics.fg_with_vanilla_fsr2 {
-            return false;
-        }
+        let _own = OwnWork::begin();
+        let Some(_state) = (unsafe { StateSwap::begin(context, &self.own_state) }) else { return false };
+        unsafe { self.process_in_own_state(context, inputs, &config, settings, color_srgb, work) }
+    }
+
+    unsafe fn process_in_own_state(
+        &mut self,
+        context: &ID3D11DeviceContext,
+        inputs: &FsrInputs,
+        config: &crate::config::Config,
+        settings: Settings,
+        color_srgb: bool,
+        work: Work,
+    ) -> bool {
         if !unsafe { self.ensure_instance(context, inputs, &settings) } {
-            self.failures.insert(inputs.key, Failure { settings, retry_frame: self.frame + RETRY_FRAMES });
+            self.failures.insert((inputs.key, settings.dlss_enabled), Failure { settings, retry_frame: self.frame + RETRY_FRAMES });
             return false;
         }
-        let evaluate = settings.dlss_enabled;
+        if work == Work::CreateFeature && !config.diagnostics.fg_with_vanilla_fsr2 {
+            return false;
+        }
+        let evaluate = work == Work::Evaluate;
         let generation = RESET_GENERATION.load(Ordering::Relaxed);
         let frame = self.frame;
         let camera = self.camera;
@@ -980,11 +1031,10 @@ impl Upscaler {
                     );
                 }
             } else {
-                crate::error!("DLSS evaluate: {result}; leaving FSR 2 in place");
+                crate::error!("DLSS evaluate: {result}; skipping this frame, FSR 2 from the next");
                 failed = true;
             }
         }
-
         let frame_camera = camera.map(|c| crate::fg::CameraConstants {
             view_proj: c.view_proj,
             prev_view_proj: c.prev_view_proj,
@@ -1004,11 +1054,13 @@ impl Upscaler {
         });
         if failed {
             if let Some(instance) = self.instances.remove(&inputs.key) {
-                self.failures.insert(inputs.key, Failure { settings: instance.settings.clone(), retry_frame: frame + RETRY_FRAMES });
+                let failure = Failure { settings: instance.settings.clone(), retry_frame: frame + RETRY_FRAMES };
+                self.failures.insert((inputs.key, true), failure);
                 unsafe { self.retire(context, instance, "evaluate failed") };
             }
         }
-        replaced
+        // A failed evaluate still skips the draw: one stale frame beats our work ahead of it.
+        replaced || failed
     }
 }
 
@@ -1042,4 +1094,31 @@ unsafe fn run_prepare(
         context.CSSetUnorderedAccessViews(0, 3, Some(empty.as_ptr()), None);
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dlss_evaluates_before_the_draw_only_with_a_ready_feature() {
+        assert_eq!(plan(Phase::Before, true, true, true), Some(Work::Evaluate));
+        assert_eq!(plan(Phase::Before, true, true, false), Some(Work::Evaluate));
+        assert_eq!(plan(Phase::After, true, true, true), None);
+    }
+
+    #[test]
+    fn feature_creation_waits_for_the_kept_draw() {
+        assert_eq!(plan(Phase::Before, true, false, true), None);
+        assert_eq!(plan(Phase::After, true, false, true), Some(Work::CreateFeature));
+        assert_eq!(plan(Phase::After, true, false, false), Some(Work::CreateFeature));
+    }
+
+    #[test]
+    fn vanilla_work_never_precedes_a_kept_draw() {
+        assert_eq!(plan(Phase::Before, false, false, true), None);
+        assert_eq!(plan(Phase::Before, false, false, false), None);
+        assert_eq!(plan(Phase::After, false, false, true), Some(Work::Vanilla));
+        assert_eq!(plan(Phase::After, false, false, false), None);
+    }
 }

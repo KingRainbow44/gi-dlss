@@ -60,6 +60,11 @@ scale 1, `m_JitterPhaseCount` 8, `commandBufferEvent` AfterEverything, `useOptim
 - Upscaling test without the settings UI: `PostProcessLayer.set_innerResolutionScale(0.6667)` through a runtime
   inspector gives FSR 2 1066x600 -> 1600x900; DLSS (Quality hint) matched FSR 2 alignment, no ghosting on a running character.
   `FFX_FSR2.m_DownscaleRatio` is rewritten every frame, so writing it directly does nothing.
+- Our GPU work must never precede a game draw we let run. With the Upscaler off, running the prepare pass and FG
+  inputs between the game's FSR 2 setup and its own FSR 2 draw hung the device (`DXGI_ERROR_DEVICE_HUNG`, nvlddmkm
+  153) on the first world frame, every time; a bare `SwapDeviceContextState` round trip there did not. Vanilla
+  frames now do that work after the FSR 2 draw. Only an evaluate with an existing feature runs before it; DLSS
+  feature creation waits until after, and a failed evaluate skips the game's draw for that frame.
 
 ## Frame generation in game (measured)
 - The game's D3D11 swap chain moves to a hidden `WS_CHILD` of the game window; Streamline's D3D12 flip chain
