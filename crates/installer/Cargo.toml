@@ -1,0 +1,19 @@
+[package]
+name = "gidlss_installer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "gidlss-installer"
+path = "src/main.rs"
+# The embedded requireAdministrator manifest would make an unelevated `cargo test` fail with error 740.
+test = false
+
+[dependencies]
+windows = { workspace = true, features = [
+    "Win32_Security_Cryptography",
+    "Win32_Security_WinTrust",
+    "Win32_System_Registry",
+    "Win32_UI_Controls",
+] }
