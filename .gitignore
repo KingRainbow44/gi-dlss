@@ -1,0 +1,8 @@
+/target
+/third_party/*
+!/third_party/README.md
+!/third_party/licenses/
+dist/*
+!dist/build.sh
+!dist/build.bat
+*.log
