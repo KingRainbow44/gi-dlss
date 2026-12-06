@@ -1,0 +1,9 @@
+[package]
+name = "gi_dlss_sigscan"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+gi_dlss = { path = "../gi_dlss" }
+iced-x86 = { version = "1.22", default-features = false, features = ["std", "decoder", "intel"] }
