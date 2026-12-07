@@ -26,7 +26,6 @@ pub struct VersionEntry {
     pub functions: BTreeMap<String, FunctionEntry>,
     pub fsr2_fields: Option<Fsr2Fields>,
     pub settings_menu: Option<SettingsMenu>,
-    pub methods: Option<Methods>,
     pub shaders: Option<crate::profile::ShaderProfile>,
     #[serde(default)]
     pub notes: BTreeMap<String, String>,
@@ -100,63 +99,6 @@ pub struct SettingsMenu {
     /// The game's setting enum value for the V-Sync row, hidden while Target FPS owns vSyncCount.
     #[serde(default)]
     pub vsync_setting_type: Option<i32>,
-}
-
-/// RVAs of the managed methods the settings tab calls; no patterns, so only an exact build uses them.
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Methods {
-    pub object_get_type: u32,
-    pub activator_create_instance: u32,
-    pub array_create_instance: u32,
-    pub string_fast_allocate: u32,
-    pub object_op_implicit: u32,
-    pub object_get_name: u32,
-    pub object_set_name: u32,
-    pub object_destroy: u32,
-    pub object_instantiate: u32,
-    pub component_get_game_object: u32,
-    pub component_get_transform: u32,
-    pub component_get_component: u32,
-    pub component_get_components_in_children: u32,
-    pub game_object_get_active_self: u32,
-    pub game_object_get_active_in_hierarchy: u32,
-    pub game_object_set_active: u32,
-    pub transform_get_parent: u32,
-    pub transform_get_child_count: u32,
-    pub transform_get_child: u32,
-    pub transform_get_sibling_index: u32,
-    pub transform_set_sibling_index: u32,
-    pub transform_set_as_last_sibling: u32,
-    pub transform_find: u32,
-    pub selectable_get_interactable: u32,
-    pub selectable_set_interactable: u32,
-    pub selectable_get_is_pointer_down: u32,
-    pub selectable_get_is_pointer_inside: u32,
-    pub text_get_text: u32,
-    pub text_set_text: u32,
-    pub option_data_get_text: u32,
-    pub option_data_set_text: u32,
-    pub dropdown_get_value: u32,
-    pub dropdown_set_value: u32,
-    pub dropdown_refresh_shown_value: u32,
-    pub dropdown_get_options: u32,
-    pub dropdown_clear_options: u32,
-    pub dropdown_get_caption_text: u32,
-    pub dropdown_get_on_value_changed: u32,
-    pub dropdown_extension_has_dropdown_list: u32,
-    pub dropdown_extension_hide: u32,
-    pub unity_event_remove_all_listeners: u32,
-    pub tab_group_update_select: u32,
-    pub setting_page_add_other_group: u32,
-    pub reusable_list_remove: u32,
-    pub setting_group_set_title: u32,
-    pub setting_group_clear_all: u32,
-    pub setting_group_add_dropdown: u32,
-    pub dropdown_setting_get_dropdown: u32,
-    pub dropdown_setting_set_description: u32,
-    pub setting_item_set_active: u32,
-    pub graphic_setting_labels: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -422,13 +364,13 @@ mod tests {
         assert!(entry.functions.values().all(|function| function.pattern.is_some() && function.rva.is_some()));
         assert!(entry.settings_menu.is_some_and(|menu| menu.text_language.is_some() && menu.aa_fsr2_value.is_some()));
         assert_eq!(entry.settings_menu.unwrap().vsync_setting_type, Some(7));
-        assert!(entry.methods.is_some());
         let optional = [crate::engine::GRAPHICS_BUILD_FUNCTION, crate::engine::FRAME_RATE_SETTER, crate::engine::SETTING_INDEX_FUNCTION];
         let names = crate::engine::SETTINGS_MENU_FUNCTIONS
             .iter()
             .chain(&crate::engine::FPS_ROW_FUNCTIONS)
             .chain(&crate::engine::RENDER_SCALE_FUNCTIONS)
             .chain(&crate::engine::VSYNC_FUNCTIONS)
+            .chain(crate::engine::Methods::NAMES)
             .chain(&optional);
         for name in names {
             assert!(!entry.functions[*name].required, "{name}");

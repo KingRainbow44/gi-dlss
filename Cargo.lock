@@ -83,7 +83,7 @@ dependencies = [
 
 [[package]]
 name = "gi_dlss"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "detour",
  "memchr",
@@ -96,14 +96,14 @@ dependencies = [
 
 [[package]]
 name = "gi_dlss_loader"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "windows",
 ]
 
 [[package]]
 name = "gi_dlss_sigscan"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "gi_dlss",
  "iced-x86",
@@ -111,7 +111,7 @@ dependencies = [
 
 [[package]]
 name = "gidlss_installer"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "windows",
 ]

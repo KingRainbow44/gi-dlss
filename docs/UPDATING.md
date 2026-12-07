@@ -71,7 +71,7 @@ the configured `rva`. Status values:
 | Status | Meaning | Action |
 | --- | --- | --- |
 | `ok` | Unique match at the configured RVA | None |
-| `MOVED` | Unique match elsewhere | Check the new RVA against `dump.cs` (step 5), then update `rva` |
+| `MOVED` | Unique match elsewhere | Check the new RVA against `dump.cs` (step 5), then update `rva`; a wrong one crashes the game |
 | `NOT UNIQUE` | Several matches | Regenerate the pattern (step 5) |
 | `MISSING` | No match | Re-find the function (step 5) |
 
@@ -85,9 +85,11 @@ The exit code is 0 only when every function is `ok`.
    - Read about 150 lines from there. The method's `// RVA: 0x...` line sits right above its signature.
 2. Names in `Assembly-CSharp-firstpass` (PostProcessing, Cinemachine, CriWare) are readable. Obfuscated game types
    change names every build: find them through a readable caller, field types or string literals instead.
-3. Native camera functions (`camera_*` entries) have no `dump.cs` row of their own. Their icall thunk does:
+3. Native bodies (the `camera_*` entries and any comment naming a thunk) have no `dump.cs` row of their own. Their icall thunk does:
    - Grep the thunk name, for example `set_useJitteredProjectionMatrixForTransparentRendering(`.
    - Run `--suggest <thunk rva>`. The first line is a `jmp`; its target is the native body.
+   - Never put the thunk itself in an entry: thunks sit in runs of identical 16-byte slots, so a pattern
+     over them can match one slot off and bind a neighbouring method without any error.
 4. Generate a pattern:
 
    ```powershell
@@ -97,6 +99,9 @@ The exit code is 0 only when every function is `ok`.
    It disassembles from the RVA and wildcards branch targets, RIP-relative displacements and 64-bit immediates.
    It then grows a 16-48 byte window until it is unique in the whole image. If the prologue is too common, it
    anchors later in the function and prints `offset = -N`. TOML has no negative hex, so keep that offset decimal.
+   A function too short to be unique on its own (a one-line getter) gets a window that runs on into
+   the code after it, or starts at earlier code and prints a positive `offset = N`; either way it covers the
+   function's own bytes.
 5. Sanity-check the listing it prints. A field offset you expect, such as `[rcx+48h]` for `m_ResetHistory`,
    confirms you have the right function.
 6. Paste `pattern`, `offset` (if printed) and `rva` into the entry, then re-run step 4 until every row is `ok`.
@@ -123,9 +128,6 @@ Do not wildcard more than the tool does. Field offsets and frame sizes in a patt
 | `display_size` | `m_DisplaySize` |
 
 3. If a field was renamed or removed, stop: FSR 2 itself changed, and the D3D11 layer needs review before shipping.
-4. Re-take every `[version.methods]` RVA from the new `dump.cs`; the comment on each line names the type and the
-   exact overload. These have no patterns, so the settings tab only binds when the exe size matches the entry. A
-   wrong one crashes the game instead of failing quietly.
 
 ## 7. Shader fingerprints
 

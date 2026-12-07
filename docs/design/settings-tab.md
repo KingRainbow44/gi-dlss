@@ -8,7 +8,7 @@ Assumes: a mouse-only v1, the game's Other content borrowed for the tab, and no 
 
 | File | Role |
 |---|---|
-| `src/il2cpp.rs` (new, ~400 lines) | Native calls into managed methods by RVA, hand-rolled `List<T>` edits, strings, raw fields |
+| `src/il2cpp.rs` (new, ~400 lines) | Native calls into managed methods by resolved address, hand-rolled `List<T>` edits, strings, raw fields |
 | `src/menu/mod.rs` (new, ~400) | Tab lifecycle, hooks, foreign-tab handshake |
 | `src/menu/rows.rs` (new, ~250) | Row table and option mapping (string ids, see B4) |
 | `src/menu/graphics.rs` | The DLSS On/Off row in the Graphics tab (`[general] enabled`) |
@@ -20,14 +20,14 @@ Assumes: a mouse-only v1, the game's Other content borrowed for the tab, and no 
 | `src/dev.rs` | Spawns `menu::install` at frame 600 |
 | `src/gsync.rs` | Read-only NVAPI G-SYNC state for Target FPS and the debug overlay (B6) |
 
-**Calling the game's methods on 7.2.** The exe has no exports. Every managed method the tab calls has its RVA, taken from `dump.cs`, in `[version.methods]` (struct `Methods`). They carry no patterns, so the menu binds only when version and exe size both match.
+**Calling the game's methods on 7.2.** The exe has no exports. Every managed method the tab calls is a `[version.functions]` entry (RVA from `dump.cs` plus a pattern), resolved like the hooks into `engine::Methods`. One-line getters can't be unique alone, so their patterns span neighbouring code and may carry an `offset`. A bare `jmp` thunk is replaced by its native body, since a run of identical thunk slots can match one slot off.
 
-- Calls are native, `image_base + rva`, with a null MethodInfo, as Genshin's own virtual calls pass it (vtable: 8-byte method pointers at `klass+0xD0`).
+- Calls are native, at the resolved address, with a null MethodInfo, as Genshin's own virtual calls pass it (vtable: 8-byte method pointers at `klass+0xD0`).
 - Virtual methods are called at their declared body. `dump.cs` shows no override on the classes the settings page uses (`MonoUGCEditingDropdownSetting.get_dropdown` is the only one, UGC editor only).
 - Shared generic code reads its rgctx through `MethodInfo->klass`, so `List<T>` methods are never called: `il2cpp.rs` edits `_items` (0x10), `_size` (0x18) and `_version` (0x1C) itself and grows with `Array.CreateInstance(T, n)`.
 - Nothing catches a managed throw here (no SEH, anti-cheat), so every wrapper checks what would throw first: a Unity receiver must pass `op_Implicit`, indices are bounds-checked, arguments are non-null.
 
-**`il2cpp.rs` public API:** `init(base, methods)`, `Obj`, `alive`, one typed wrapper per method (`text`, `set_value`, `add_dropdown_setting`, ...), `list_items`/`list_clear`/`list_push`/`list_remove_at`/`list_extend`, `string`/`read_string` (`String.FastAllocateString`, UTF-16 at +0x14), `field`/`set_field`.
+**`il2cpp.rs` public API:** `init(methods)`, `Obj`, `alive`, one typed wrapper per method (`text`, `set_value`, `add_dropdown_setting`, ...), `list_items`/`list_clear`/`list_push`/`list_remove_at`/`list_extend`, `string`/`read_string` (`String.FastAllocateString`, UTF-16 at +0x14), `field`/`set_field`.
 
 **GC rule:** keep only MonoBehaviour pointers across ticks (Button, MonoSettingGroup, MonoDropdownSetting, Text). Unity roots those itself. GameObject and Transform wrappers are fetched fresh every tick, so GCHandles aren't needed. Saved strings (the old title) are kept as Rust `String`.
 
@@ -329,17 +329,16 @@ setting_active = 0x30           # MonoBaseSettingItem active flag, optional (B5)
 setting_description = 0x38      # MonoDropdownSetting._description, optional (B5)
 vsync_setting_type = 7          # OJBCBBBGDMN.VSync, optional (B3); without it the V-Sync row stays
 
-[version.methods]               # managed method RVAs from dump.cs, exact build only
-text_get_text = 0x1A33FE50      # UI.Text.get_text()
-# ... one entry per method the tab calls
+[version.functions.text_get_text]   # UI.Text.get_text(); one entry per method the tab calls
+pattern = "..."
+rva = 0x1A33FE50
 ```
 
-`engine/versions.rs` gets `pub settings_menu: Option<SettingsMenu>` and `pub methods: Option<Methods>` (`deny_unknown_fields`).
+`engine/versions.rs` gets `pub settings_menu: Option<SettingsMenu>` (`deny_unknown_fields`).
 
 **Failure behaviour:** the menu stays off, with one log line (`settings menu: off (<reason>)`), and no hooks are installed if any of these happens:
 - the section is missing
 - a function doesn't resolve
-- the exe size differs from the entry's (`[version.methods]` has no patterns)
 
 A wrapper's check that fails at runtime (a destroyed row, an index out of range) counts as a tick failure, and three failures turn the menu off. DLSS, FG and the C API are unaffected either way. Updating to a new client means editing config only.
 
@@ -347,7 +346,7 @@ A wrapper's check that fails at runtime (a destroyed row, an index out of range)
 
 **Risks, highest first:**
 
-1. A wrong `[version.methods]` RVA or a missed throw path crashes the game instead of failing a tick. Take every RVA from the exact build's `dump.cs`.
+1. A wrong method RVA or a missed throw path crashes the game instead of failing a tick. Take every RVA from the exact build's `dump.cs`, and check a `MOVED` method against it before updating `rva`.
 2. `UpdateView` may not run every frame in every sub-state. Fallback: a PeekMessage tick.
 3. `MonoLocalizedText` may re-assert "Other" every frame (label fight). Fix: destroy it via its Type.
 4. The `VerticalLayoutGroup` column may squeeze or overflow with 11 buttons when another mod adds a tab.

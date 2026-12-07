@@ -11,6 +11,7 @@ const SUGGEST_MIN_BYTES: usize = 16;
 const SUGGEST_MAX_BYTES: usize = 48;
 const SUGGEST_MAX_INSTRUCTIONS: usize = 96;
 const SUGGEST_MAX_START_INSTRUCTIONS: usize = 24;
+const SPAN_MAX_BYTES: usize = 256;
 
 struct Options {
     image: PathBuf,
@@ -251,7 +252,7 @@ struct DecodedInstruction {
 
 fn print_suggestion(image: &[u8], rva: u32) -> bool {
     println!("\nsuggest {rva:#x}");
-    let instructions = decode_masked(image, rva, SUGGEST_MAX_INSTRUCTIONS);
+    let instructions = decode_masked(image, rva, SUGGEST_MAX_INSTRUCTIONS, false);
     if instructions.is_empty() {
         println!("  no decodable code at {rva:#x}");
         return false;
@@ -273,14 +274,27 @@ fn print_suggestion(image: &[u8], rva: u32) -> bool {
             for instruction in instructions.iter().take(8) {
                 println!("  +{:#06x}  {}", instruction.offset, instruction.text);
             }
-            println!("  no unique window of {SUGGEST_MIN_BYTES}-{SUGGEST_MAX_BYTES} bytes in the first {SUGGEST_MAX_START_INSTRUCTIONS} instructions");
-            false
+            let body = instructions.iter().map(|i| i.masked.len()).sum::<usize>() as u32;
+            match find_spanning_window(image, rva, body) {
+                Some((anchor, pattern)) => {
+                    println!("  pattern = \"{pattern}\"");
+                    if anchor < rva {
+                        println!("  offset = {}", rva - anchor);
+                    }
+                    println!("  ({} bytes, {} fixed, unique, spans neighbouring code)", pattern.len(), pattern.fixed_byte_count());
+                    true
+                }
+                None => {
+                    println!("  no unique window of {SUGGEST_MIN_BYTES}-{SPAN_MAX_BYTES} bytes, alone or with its neighbours");
+                    false
+                }
+            }
         }
     }
 }
 
-/// Decodes from `rva` to the first exit or padding, wildcarding addresses and 64-bit immediates.
-fn decode_masked(image: &[u8], rva: u32, max_instructions: usize) -> Vec<DecodedInstruction> {
+/// Decodes from `rva` to the first exit or padding (or on through both), wildcarding addresses and 64-bit immediates.
+fn decode_masked(image: &[u8], rva: u32, max_instructions: usize, through_exits: bool) -> Vec<DecodedInstruction> {
     let Some(code) = image.get(rva as usize..) else {
         return Vec::new();
     };
@@ -291,10 +305,10 @@ fn decode_masked(image: &[u8], rva: u32, max_instructions: usize) -> Vec<Decoded
     while decoder.can_decode() && decoded.len() < max_instructions {
         let offset = decoder.position();
         decoder.decode_out(&mut instruction);
-        if instruction.is_invalid() || instruction.code() == iced_x86::Code::Int3 {
+        if instruction.is_invalid() {
             break;
         }
-        if instruction.mnemonic() == Mnemonic::Nop && !decoded.is_empty() {
+        if !through_exits && (instruction.code() == iced_x86::Code::Int3 || instruction.mnemonic() == Mnemonic::Nop && !decoded.is_empty()) {
             break;
         }
         let raw = &code[offset..offset + instruction.len()];
@@ -309,7 +323,7 @@ fn decode_masked(image: &[u8], rva: u32, max_instructions: usize) -> Vec<Decoded
         let mut text = String::new();
         formatter.format(&instruction, &mut text);
         decoded.push(DecodedInstruction { offset, masked, text });
-        if matches!(
+        if !through_exits && matches!(
             instruction.flow_control(),
             FlowControl::Return | FlowControl::UnconditionalBranch | FlowControl::IndirectBranch
         ) {
@@ -364,6 +378,52 @@ fn find_unique_window(image: &[u8], instructions: &[DecodedInstruction]) -> Opti
             }
             candidates = Some(remaining);
         }
+    }
+    None
+}
+
+/// Thunks and one-line getters repeat everywhere: run on into the next functions, else start at an earlier one.
+fn find_spanning_window(image: &[u8], rva: u32, body: u32) -> Option<(u32, Pattern)> {
+    if let Some(pattern) = unique_span(image, rva, rva + body) {
+        return Some((rva, pattern));
+    }
+    // Padding or a ret usually precede code; 00/C3 can end an immediate, which sync often misses.
+    let mut anchor = rva;
+    while rva - anchor < SPAN_MAX_BYTES as u32 && anchor > 16 {
+        anchor -= 16;
+        if !matches!(image.get(anchor as usize - 1), Some(0xCC | 0x90 | 0x00 | 0xC3)) {
+            continue;
+        }
+        let synced = decode_masked(image, anchor, SPAN_MAX_BYTES, true).iter().any(|i| anchor + i.offset as u32 == rva);
+        if let Some(pattern) = synced.then(|| unique_span(image, anchor, rva + body)).flatten() {
+            return Some((anchor, pattern));
+        }
+    }
+    None
+}
+
+/// The shortest unique masked run from `start` that covers everything before `end`.
+fn unique_span(image: &[u8], start: u32, end: u32) -> Option<Pattern> {
+    let mut bytes = Vec::new();
+    let mut candidates: Option<Vec<usize>> = None;
+    for instruction in decode_masked(image, start, SPAN_MAX_BYTES, true) {
+        bytes.extend_from_slice(&instruction.masked);
+        if bytes.len() > SPAN_MAX_BYTES {
+            return None;
+        }
+        let trimmed = trim_trailing_wildcards(&bytes);
+        if (start as usize + bytes.len()) < end as usize || trimmed.len() < SUGGEST_MIN_BYTES {
+            continue;
+        }
+        let pattern = Pattern::from_bytes(trimmed).ok()?;
+        let remaining: Vec<usize> = match candidates.take() {
+            Some(previous) => previous.into_iter().filter(|&offset| pattern.matches_at(image, offset)).collect(),
+            None => pattern.find_iter(image).collect(),
+        };
+        if remaining.len() == 1 {
+            return Some(pattern);
+        }
+        candidates = Some(remaining);
     }
     None
 }

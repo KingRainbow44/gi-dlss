@@ -1,10 +1,10 @@
-//! Native calls into the game's managed methods by RVA; everything after `init` runs on the main thread.
+//! Native calls into the game's managed methods by resolved address; everything after `init` runs on the main thread.
 
 use std::ffi::c_void;
 use std::ptr::{null, null_mut};
 use std::sync::OnceLock;
 
-use crate::engine::versions::Methods;
+use crate::engine::Methods;
 
 type P = *mut c_void;
 type M = *const c_void;
@@ -27,12 +27,7 @@ const LIST_VERSION: u32 = 0x1C;
 const ARRAY_LENGTH: u32 = 0x18;
 const ARRAY_ITEMS: u32 = 0x20;
 
-struct Api {
-    base: usize,
-    methods: Methods,
-}
-
-static API: OnceLock<Api> = OnceLock::new();
+static METHODS: OnceLock<Methods> = OnceLock::new();
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Obj(pub *mut c_void);
@@ -52,15 +47,14 @@ impl Obj {
     }
 }
 
-/// Stores the image base and method RVAs; later calls are no-ops.
-pub fn init(base: usize, methods: Methods) {
-    let _ = API.set(Api { base, methods });
+/// Stores the method addresses; later calls are no-ops.
+pub fn init(methods: Methods) {
+    let _ = METHODS.set(methods);
 }
 
-/// The method at `pick`'s RVA, typed as `F`.
-fn method<F: Copy>(pick: fn(&Methods) -> u32) -> Result<F, String> {
-    let api = API.get().ok_or("il2cpp not initialised")?;
-    let address = api.base + pick(&api.methods) as usize;
+/// The method `pick` names, typed as `F`.
+fn method<F: Copy>(pick: fn(&Methods) -> usize) -> Result<F, String> {
+    let address = pick(METHODS.get().ok_or("il2cpp not initialised")?);
     assert_eq!(size_of::<F>(), size_of::<usize>());
     Ok(unsafe { std::mem::transmute_copy(&address) })
 }
@@ -83,46 +77,46 @@ fn some(o: Obj, what: &str) -> Result<P, String> {
     if o.is_null() { Err(format!("{what}: null object")) } else { Ok(o.0) }
 }
 
-fn get(this: P, pick: fn(&Methods) -> u32) -> Result<Obj, String> {
+fn get(this: P, pick: fn(&Methods) -> usize) -> Result<Obj, String> {
     let f: Get = method(pick)?;
     Ok(Obj(unsafe { f(this, NO_METHOD) }))
 }
 
-fn get_i32(this: P, pick: fn(&Methods) -> u32) -> Result<i32, String> {
+fn get_i32(this: P, pick: fn(&Methods) -> usize) -> Result<i32, String> {
     let f: GetI32 = method(pick)?;
     Ok(unsafe { f(this, NO_METHOD) })
 }
 
-fn get_bool(this: P, pick: fn(&Methods) -> u32) -> Result<bool, String> {
+fn get_bool(this: P, pick: fn(&Methods) -> usize) -> Result<bool, String> {
     let f: GetBool = method(pick)?;
     Ok(unsafe { f(this, NO_METHOD) } != 0)
 }
 
-fn act(this: P, pick: fn(&Methods) -> u32) -> Result<(), String> {
+fn act(this: P, pick: fn(&Methods) -> usize) -> Result<(), String> {
     let f: Act = method(pick)?;
     unsafe { f(this, NO_METHOD) };
     Ok(())
 }
 
-fn set_i32(this: P, pick: fn(&Methods) -> u32, value: i32) -> Result<(), String> {
+fn set_i32(this: P, pick: fn(&Methods) -> usize, value: i32) -> Result<(), String> {
     let f: SetI32 = method(pick)?;
     unsafe { f(this, value, NO_METHOD) };
     Ok(())
 }
 
-fn set_bool(this: P, pick: fn(&Methods) -> u32, value: bool) -> Result<(), String> {
+fn set_bool(this: P, pick: fn(&Methods) -> usize, value: bool) -> Result<(), String> {
     let f: SetBool = method(pick)?;
     unsafe { f(this, value, NO_METHOD) };
     Ok(())
 }
 
-fn set_obj(this: P, pick: fn(&Methods) -> u32, value: Obj) -> Result<(), String> {
+fn set_obj(this: P, pick: fn(&Methods) -> usize, value: Obj) -> Result<(), String> {
     let f: SetObj = method(pick)?;
     unsafe { f(this, value.0, NO_METHOD) };
     Ok(())
 }
 
-fn set_string(this: P, pick: fn(&Methods) -> u32, value: &str) -> Result<(), String> {
+fn set_string(this: P, pick: fn(&Methods) -> usize, value: &str) -> Result<(), String> {
     set_obj(this, pick, string(value)?)
 }
 
@@ -268,8 +262,8 @@ pub fn set_name(o: Obj, value: &str) -> Result<(), String> {
 }
 
 pub fn destroy(o: Obj) -> Result<(), String> {
-    let destroy: unsafe extern "C-unwind" fn(P, M) = method(|m| m.object_destroy)?;
-    unsafe { destroy(live(o, "Destroy")?, NO_METHOD) };
+    let destroy: unsafe extern "C-unwind" fn(P, f32) = method(|m| m.object_destroy)?;
+    unsafe { destroy(live(o, "Destroy")?, 0.0) };
     Ok(())
 }
 
@@ -287,8 +281,9 @@ pub fn transform(component: Obj) -> Result<Obj, String> {
 }
 
 pub fn component(o: Obj, ty: Obj) -> Result<Obj, String> {
-    let f: GetWithObj = method(|m| m.component_get_component)?;
-    Ok(Obj(unsafe { f(live(o, "GetComponent")?, some(ty, "GetComponent type")?, NO_METHOD) }))
+    let f: GetWithObj = method(|m| m.game_object_get_component)?;
+    let go = game_object(o)?;
+    Ok(Obj(unsafe { f(live(go, "GetComponent")?, some(ty, "GetComponent type")?, NO_METHOD) }))
 }
 
 /// A Component[]; read it with `array_items`.

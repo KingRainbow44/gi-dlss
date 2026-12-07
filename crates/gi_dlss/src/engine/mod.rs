@@ -28,6 +28,78 @@ pub const SETTING_INDEX_FUNCTION: &str = "graphic_setting_index";
 /// Optional, both or neither: Target FPS's VSync entries; without them the game keeps its V-Sync row.
 pub const VSYNC_FUNCTIONS: [&str; 2] = ["unity_get_vsync_count", "unity_set_vsync_count"];
 
+macro_rules! methods {
+    ($($name:ident),* $(,)?) => {
+        /// Absolute addresses of the managed methods the settings tab calls, one `[version.functions]` entry each.
+        #[derive(Clone, Copy, Debug)]
+        pub struct Methods {
+            $(pub $name: usize,)*
+        }
+
+        impl Methods {
+            pub const NAMES: &[&str] = &[$(stringify!($name)),*];
+
+            fn resolve(lookup: &Lookup) -> Result<Self, String> {
+                Ok(Self { $($name: lookup.address(stringify!($name))?,)* })
+            }
+        }
+    };
+}
+
+methods!(
+    object_get_type,
+    activator_create_instance,
+    array_create_instance,
+    string_fast_allocate,
+    object_op_implicit,
+    object_get_name,
+    object_set_name,
+    object_destroy,
+    object_instantiate,
+    component_get_game_object,
+    component_get_transform,
+    game_object_get_component,
+    component_get_components_in_children,
+    game_object_get_active_self,
+    game_object_get_active_in_hierarchy,
+    game_object_set_active,
+    transform_get_parent,
+    transform_get_child_count,
+    transform_get_child,
+    transform_get_sibling_index,
+    transform_set_sibling_index,
+    transform_set_as_last_sibling,
+    transform_find,
+    selectable_get_interactable,
+    selectable_set_interactable,
+    selectable_get_is_pointer_down,
+    selectable_get_is_pointer_inside,
+    text_get_text,
+    text_set_text,
+    option_data_get_text,
+    option_data_set_text,
+    dropdown_get_value,
+    dropdown_set_value,
+    dropdown_refresh_shown_value,
+    dropdown_get_options,
+    dropdown_clear_options,
+    dropdown_get_caption_text,
+    dropdown_get_on_value_changed,
+    dropdown_extension_has_dropdown_list,
+    dropdown_extension_hide,
+    unity_event_remove_all_listeners,
+    tab_group_update_select,
+    setting_page_add_other_group,
+    reusable_list_remove,
+    setting_group_set_title,
+    setting_group_clear_all,
+    setting_group_add_dropdown,
+    dropdown_setting_get_dropdown,
+    dropdown_setting_set_description,
+    setting_item_set_active,
+    graphic_setting_labels,
+);
+
 /// Absolute addresses in the running image.
 #[derive(Clone, Copy, Debug)]
 pub struct SettingsMenuFunctions {
@@ -181,14 +253,11 @@ fn with_functions<R>(body: impl FnOnce(&Lookup) -> Result<R, String>) -> Result<
     body(&Lookup { entry: detection.entry, exact, regions: &regions, base: image_base()? })
 }
 
-/// Resolves the settings tab's functions, offsets and method RVAs for this build.
+/// Resolves the settings tab's functions, offsets and method addresses for this build.
 pub fn bind_settings_menu() -> Result<SettingsMenuBindings, String> {
     with_functions(|lookup| {
         let offsets = lookup.entry.settings_menu.ok_or("no [version.settings_menu]")?;
-        let methods = lookup.entry.methods.ok_or("no [version.methods]")?;
-        if !lookup.exact {
-            return Err("[version.methods] RVAs only hold for the exact build in versions.toml".into());
-        }
+        let methods = Methods::resolve(lookup)?;
         let mut addresses = [0usize; SETTINGS_MENU_FUNCTIONS.len()];
         for (slot, name) in addresses.iter_mut().zip(SETTINGS_MENU_FUNCTIONS) {
             *slot = lookup.address(name)?;
@@ -206,7 +275,7 @@ pub fn bind_settings_menu() -> Result<SettingsMenuBindings, String> {
             }
         };
         let [update_view, close_page] = addresses;
-        crate::il2cpp::init(lookup.base, methods);
+        crate::il2cpp::init(methods);
         Ok(SettingsMenuBindings {
             functions: SettingsMenuFunctions {
                 update_view,
@@ -215,7 +284,8 @@ pub fn bind_settings_menu() -> Result<SettingsMenuBindings, String> {
                 fps_row,
             },
             offsets,
-            text_language: offsets.text_language.map(|rva| lookup.base + rva as usize),
+            // A data RVA has no pattern to confirm it, so a drifted client stays English.
+            text_language: offsets.text_language.filter(|_| lookup.exact).map(|rva| lookup.base + rva as usize),
         })
     })
 }

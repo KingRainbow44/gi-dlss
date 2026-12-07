@@ -129,6 +129,316 @@ offset = 48
 rva = 0x98ABB0
 required = false
 
+# Managed methods the settings tab calls natively with a null MethodInfo; thunks anchor on neighbouring code
+[version.functions.object_get_type]
+# System.Object.GetType()
+pattern = "48 8B 09 48 83 C1 58 E9 ?? ?? ?? ?? 0F 1F 40 00 8B 01"
+rva = 0x19B37C50
+required = false
+
+[version.functions.activator_create_instance]
+# System.Activator.CreateInstance(Type)
+pattern = "31 D2 E9 ?? ?? ?? ?? 66 0F 1F 84 00 ?? ?? ?? ?? 56 57 53 48 83 EC 30 48 85 C9"
+rva = 0x19AC5B20
+required = false
+
+[version.functions.array_create_instance]
+# System.Array.CreateInstance(Type, int)
+pattern = "56 57 48 83 EC 28 89 D7 48 89 CE 48 8B 0D ?? ?? ?? ?? BA 01 00 00 00"
+rva = 0x19CA02E0
+required = false
+
+[version.functions.string_fast_allocate]
+# System.String.FastAllocateString(int)
+pattern = "55 56 48 83 EC 28 48 8D 6C 24 20 48 C7 45 00 FE FF FF FF 85 C9"
+rva = 0x19ADF130
+required = false
+
+[version.functions.object_op_implicit]
+# UnityEngine.Object.op_Implicit(Object)
+pattern = "48 85 C9 74 ?? 48 83 79 10 00 0F 95 C0 C3 31 C0 C3 66 66 66 66 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? 48 85 C9"
+rva = 0x1A258F80
+required = false
+
+[version.functions.object_get_name]
+# Native body behind the jmp thunk at 0x1A258CF0, UnityEngine.Object.get_name()
+pattern = "40 53 48 81 EC 80 00 00 00 48 8B D9 48 85 C9 0F 84 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 85 C0 0F 84 ?? ?? ?? ?? 48 8B 10 48 8B C8 FF 52 58 48 85 C0 0F 85 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? 48 85 C0 0F 84 ?? ?? ?? ?? 8B 40 0C 48 8D 0D ?? ?? ?? ?? 48 C1 E8 15 48 8D 15 ?? ?? ?? ?? 48 8B 04 C1 48 8D 4C 24 50 4C 8B 40 10 E8 ?? ?? ?? ?? 48 8B 08 48 85 C9 75 ?? 48 8D 48 08 33 C0 C6 44 24 40 00 48 89 44 24 38 4C 8D 05 ?? ?? ?? ?? 89 44 24 30 41 B9 8C 02 00 00 89 44 24 28 33 D2 C7 44 24 20 01 00 00 00 E8 ?? ?? ?? ?? 48 8B 4C 24 50 48 85 C9 74 ?? 48 83 7C 24 58 00 76 ?? 8B 54 24 70 E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? 48 81 C4 80 00 00 00 5B E9"
+rva = 0x144A820
+required = false
+
+[version.functions.object_set_name]
+# Native body behind the jmp thunk at 0x1A258D00, UnityEngine.Object.set_name(string)
+pattern = "48 89 5C 24 10 57 48 83 EC 50 48 89 54 24 60 48 8B D9 48 85 C9 74"
+rva = 0x144A920
+required = false
+
+[version.functions.object_destroy]
+# Native body of Object.Destroy(Object, float) behind the thunk at 0x1A258C10
+pattern = "48 83 EC 38 0F 29 74 24 20 0F 28 F1 E8 ?? ?? ?? ?? 0F 28 CE"
+rva = 0x144A680
+required = false
+
+[version.functions.object_instantiate]
+# UnityEngine.Object.Instantiate(Object, Transform)
+pattern = "56 57 48 83 EC 28 48 85 D2 74 ?? 48 83 7A 10 00 74 ?? 48 85 C9 74 ?? 45 31 C0"
+rva = 0x1A259250
+required = false
+
+[version.functions.component_get_game_object]
+# Native body behind the jmp thunk at 0x1A2626B0, Component.get_gameObject()
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 89 7C 24 38 48 8B 78 40 48 85 FF 75 ?? 48 8B CB E8 ?? ?? ?? ?? 48 8D 15 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 48 8B D7 48 8D 4C 24 30 E8 ?? ?? ?? ?? 48 8B 7C 24 38 48 8B 00 48 83 C4 20 5B C3 48 8B CB E8 ?? ?? ?? ?? CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC 40 53 48 83 EC 20 48 8B D9"
+rva = 0x1465D40
+required = false
+
+[version.functions.component_get_transform]
+# Native body behind the jmp thunk at 0x1A262690, Component.get_transform()
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B 50 40"
+rva = 0x1465CF0
+required = false
+
+[version.functions.game_object_get_component]
+# Native body of GameObject.GetComponent(Type), the tail call of Component.GetComponent at 0x1A2626E0
+pattern = "48 89 5C 24 10 57 48 83 EC 50 48 8B F9 48 85 D2"
+rva = 0x14646A0
+required = false
+
+[version.functions.component_get_components_in_children]
+# Component.GetComponentsInChildren(Type, bool)
+pattern = "56 53 48 83 EC 38 44 89 C3 48 89 D6 E8 ?? ?? ?? ?? 48 85 C0 74 ?? 88 5C 24 20 48 C7 44 24 30 00 00 00 00 C6 44 24 28 00 48 89 C1 48 89 F2 45 31 C0 41 B1 01 E8 ?? ?? ?? ?? 90 48 83 C4 38 5B 5E C3 E8 ?? ?? ?? ?? CC 66 0F 1F 84 00 ?? ?? ?? ?? 56 48 83 EC 40"
+rva = 0x1A262850
+required = false
+
+[version.functions.game_object_get_active_self]
+# Native body behind the jmp thunk at 0x1A241710, GameObject.get_activeSelf()
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 0F B6 80 F6 01 00 00"
+rva = 0x1465000
+required = false
+
+[version.functions.game_object_get_active_in_hierarchy]
+# Native body behind the jmp thunk at 0x1A241720, GameObject.get_activeInHierarchy()
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B C8 48 83 C4 20 5B E9 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? CC CC CC 48 89 5C 24 08 57 48 83 EC 20 0F B6 FA 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 40 84 FF 48 8B C8 0F 95 C2 48 8B 5C 24 30 48 83 C4 20 5F E9 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? CC 40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 0F B6 80 F6 01 00 00"
+rva = 0x1464F90
+required = false
+
+[version.functions.game_object_set_active]
+# Native body behind the jmp thunk at 0x1A241700, GameObject.SetActive(bool)
+pattern = "48 89 5C 24 08 57 48 83 EC 20 0F B6 FA 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 40 84 FF 48 8B C8 0F 95 C2 48 8B 5C 24 30 48 83 C4 20 5F E9 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? CC 40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 0F B6 80 F6 01 00 00"
+rva = 0x1464FC0
+required = false
+
+[version.functions.transform_get_parent]
+# Native body behind the jmp thunk at 0x1A25A8D0, Transform.get_parent()
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B 90 A0 00 00 00"
+rva = 0x14492E0
+required = false
+
+[version.functions.transform_get_child_count]
+# Native body behind the jmp thunk at 0x1A25E450, Transform.get_childCount()
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 8B 80 90 00 00 00"
+rva = 0x1449B40
+required = false
+
+[version.functions.transform_get_child]
+# Native body behind the jmp thunk at 0x1A25E5B0, Transform.GetChild(int)
+pattern = "48 89 5C 24 10 57 48 83 EC 20 48 63 FA 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 85 FF"
+rva = 0x1449EA0
+required = false
+
+[version.functions.transform_get_sibling_index]
+# Native body behind the jmp thunk at 0x1A25E4A0, Transform.GetSiblingIndex()
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B C8 48 83 C4 20 5B E9 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? CC CC CC 48 89 5C 24 18"
+rva = 0x1449CB0
+required = false
+
+[version.functions.transform_set_sibling_index]
+# Native body behind the jmp thunk at 0x1A25E490, Transform.SetSiblingIndex(int)
+pattern = "48 89 5C 24 08 57 48 83 EC 20 8B FA 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 41 B0 01"
+rva = 0x1449C70
+required = false
+
+[version.functions.transform_set_as_last_sibling]
+# Native body behind the jmp thunk at 0x1A25E480, Transform.SetAsLastSibling()
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 41 B0 01 BA FF FF FF 7F"
+rva = 0x1449C30
+required = false
+
+[version.functions.transform_find]
+# Native body behind the jmp thunk at 0x1A25E4B0, Transform.Find(string)
+pattern = "48 8B 38 48 85 FF 75 ?? 48 8D 78 08 48 85 DB 74 ?? 48 8B CB E8 ?? ?? ?? ?? 48 85 C0 74 ?? 45 33 C0 48 8B D7 48 8B C8 E8 ?? ?? ?? ?? 48 8B D0"
+offset = -33
+rva = 0x1449CE0
+required = false
+
+[version.functions.selectable_get_interactable]
+# UI.Selectable.get_interactable()
+pattern = "0F B6 81 B0 00 00 00 C3 0F 1F 84 00 ?? ?? ?? ?? 56 57 53 48 83 EC 20 48 89 CE 48 8D B9 B0 00 00 00"
+rva = 0x1A3380E0
+required = false
+
+[version.functions.selectable_set_interactable]
+# UI.Selectable.set_interactable(bool)
+pattern = "56 57 53 48 83 EC 20 48 89 CE 48 8D B9 B0 00 00 00 48 89 F9"
+rva = 0x1A3380F0
+required = false
+
+[version.functions.selectable_get_is_pointer_down]
+# UI.Selectable.get_isPointerDown()
+pattern = "0F B6 81 C9 00 00 00 C3 0F 1F 84 00 ?? ?? ?? ?? 88 91 C9 00 00 00 C3 66 0F 1F 84 00 ?? ?? ?? ?? 0F B6 81 CA 00 00 00"
+rva = 0x1A3383F0
+required = false
+
+[version.functions.selectable_get_is_pointer_inside]
+# UI.Selectable.get_isPointerInside()
+pattern = "0F B6 81 C8 00 00 00 C3 0F 1F 84 00 ?? ?? ?? ?? 88 91 C8 00 00 00 C3 66 0F 1F 84 00 ?? ?? ?? ?? 0F B6 81 C9 00 00 00 C3 0F 1F 84 00 ?? ?? ?? ?? 88 91 C9 00 00 00 C3 66 0F 1F 84 00 ?? ?? ?? ?? 0F B6 81 CA 00 00 00"
+rva = 0x1A3383D0
+required = false
+
+[version.functions.text_get_text]
+# UI.Text.get_text(), virtual but never overridden here
+pattern = "48 8B 81 E0 00 00 00 C3 0F 1F 84 00 ?? ?? ?? ?? 56 57 48 83 EC 28 48 89 CE 48 85 D2"
+rva = 0x1A33FE50
+required = false
+
+[version.functions.text_set_text]
+# UI.Text.set_text(string)
+pattern = "56 57 48 83 EC 28 48 89 CE 48 85 D2 0F 84 ?? ?? ?? ?? 48 89 D7"
+rva = 0x1A33FE60
+required = false
+
+[version.functions.option_data_get_text]
+# UI.Dropdown.OptionData.get_text()
+pattern = "48 8B 41 10 C3 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? 48 89 51 10 C3 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? 48 8B 41 18 C3 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? 48 89 51 18 C3 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? C3 66 66 66 66 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? 48 89 51 10"
+rva = 0x1A348E30
+required = false
+
+[version.functions.option_data_set_text]
+# UI.Dropdown.OptionData.set_text(string)
+pattern = "48 89 51 10 C3 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? 48 8B 41 18 C3 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? 48 89 51 18 C3 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? C3 66 66 66 66 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? 48 89 51 10"
+rva = 0x1A348E40
+required = false
+
+[version.functions.dropdown_get_value]
+# UI.Dropdown.get_value()
+pattern = "8B 81 00 01 00 00 C3 66 0F 1F 84 00 ?? ?? ?? ?? 56 57 48 83 EC 28"
+rva = 0x1A334BC0
+required = false
+
+[version.functions.dropdown_set_value]
+# UI.Dropdown.set_value(int)
+pattern = "56 57 48 83 EC 28 89 D7 48 89 CE 80 3D ?? ?? ?? ?? 00 74 ?? E8"
+rva = 0x1A334BD0
+required = false
+
+[version.functions.dropdown_refresh_shown_value]
+# UI.Dropdown.RefreshShownValue()
+pattern = "56 57 53 48 83 EC 20 48 89 CB 48 8B 0D ?? ?? ?? ?? 80 B9 C7 00 00 00 00 0F 84 ?? ?? ?? ?? 48 8B 83 08 01 00 00"
+rva = 0x1A334950
+required = false
+
+[version.functions.dropdown_get_options]
+# UI.Dropdown.get_options()
+pattern = "48 83 EC 28 48 8B 81 08 01 00 00 48 85 C0 74 ?? 48 8B 40 10"
+rva = 0x1A334B40
+required = false
+
+[version.functions.dropdown_clear_options]
+# UI.Dropdown.ClearOptions()
+pattern = "56 48 83 EC 20 48 89 CE 80 3D ?? ?? ?? ?? 00 74 ?? 48 8B 86 08 01 00 00"
+rva = 0x1A335440
+required = false
+
+[version.functions.dropdown_get_caption_text]
+# UI.Dropdown.get_captionText()
+pattern = "48 8B 81 E0 00 00 00 C3 0F 1F 84 00 ?? ?? ?? ?? 48 89 91 E0 00 00 00 E9"
+rva = 0x1A334AC0
+required = false
+
+[version.functions.dropdown_get_on_value_changed]
+# UI.Dropdown.get_onValueChanged()
+pattern = "48 8B 81 10 01 00 00 C3 0F 1F 84 00 ?? ?? ?? ?? 48 89 91 10 01 00 00"
+rva = 0x1A334B90
+required = false
+
+[version.functions.dropdown_extension_has_dropdown_list]
+# MonoDropdownExtention.HasDropdownList()
+pattern = "75 ?? 48 89 F1 E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B 15 ?? ?? ?? ?? 48 89 C1 E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 83 78 10 00 0F 95 C0"
+offset = -24
+rva = 0x9FAAA60
+required = false
+
+[version.functions.dropdown_extension_hide]
+# MonoDropdownExtention.Hide()
+pattern = "56 48 83 EC 20 48 89 CE 80 3D ?? ?? ?? ?? 00 75 ?? 48 89 F1 E8 ?? ?? ?? ?? C6 86 6C 01 00 00 00"
+rva = 0x9FA98B0
+required = false
+
+[version.functions.unity_event_remove_all_listeners]
+# UnityEventBase.RemoveAllListeners()
+pattern = "56 48 83 EC 20 48 8B 71 10 48 85 F6 74 ?? 48 8B 46 18"
+rva = 0x1A256940
+required = false
+
+[version.functions.tab_group_update_select]
+# MonoTabGroup.UpdateSelect(int)
+pattern = "41 56 56 57 53 48 83 EC 38 89 D6 49 89 CE 80 3D ?? ?? ?? ?? 00 0F 85 ?? ?? ?? ?? 49 8B 46 18"
+rva = 0xB859F40
+required = false
+
+[version.functions.setting_page_add_other_group]
+# MonoSettingPage.AddOtherSettingGroup()
+pattern = "56 48 83 EC 20 48 89 CE 80 3D ?? ?? ?? ?? 00 74 ?? 80 3D ?? ?? ?? ?? 00 75 ?? 48 8B 8E A0 00 00 00 48 85 C9 0F 84 ?? ?? ?? ?? E8"
+rva = 0x10E1CBF0
+required = false
+
+[version.functions.reusable_list_remove]
+# MonoReusableList.Remove(MonoReusableListItem)
+pattern = "56 57 55 53 48 83 EC 28 48 89 D7 48 89 CE 80 3D ?? ?? ?? ?? 00 74 ?? 80 3D ?? ?? ?? ?? 00 0F 85 ?? ?? ?? ?? 48 85 FF 74"
+rva = 0xA004880
+required = false
+
+[version.functions.setting_group_set_title]
+# MonoSettingGroup.set_title(string)
+pattern = "56 48 83 EC 20 48 89 D0 48 89 CA 80 3D ?? ?? ?? ?? 00 75 ?? 48 8B 72 20 80 3D ?? ?? ?? ?? 00 0F 85 ?? ?? ?? ?? 48 85 F6 74 ?? 48 83 7E 10 00 74 ?? 48 85 C0 74 ?? 4C 8B 05 ?? ?? ?? ?? 48 8B 15 ?? ?? ?? ?? 48 89 C1 E8 ?? ?? ?? ?? 48 8B 0E 4C 8B 89 58 03 00 00 48 89 F1 48 89 C2 45 31 C0 48 83 C4 20 5E 49 FF E1 90 48 83 C4 20 5E C3 48 8B 05 ?? ?? ?? ?? 48 8B 50 10 48 8B 06 48 8B 80 58 03 00 00 48 89 F1 45 31 C0 48 83 C4 20 5E 48 FF E0 48 8B 0D ?? ?? ?? ?? 48 8B 89 90 39 02 00 48 8B 89 E0 E0 26 00"
+rva = 0x11A17F30
+required = false
+
+[version.functions.setting_group_clear_all]
+# MonoSettingGroup.ClearAll()
+pattern = "56 48 83 EC 20 48 89 CE 80 3D ?? ?? ?? ?? 00 0F 85 ?? ?? ?? ?? 48 8B 4E 38 48 85 C9 74 ?? 48 83 79 10 00 74 ?? 31 D2 E8 ?? ?? ?? ?? 48 8B 4E 40"
+rva = 0x11A18020
+required = false
+
+[version.functions.setting_group_add_dropdown]
+# MonoSettingGroup.AddDropdownSetting(bool, bool)
+pattern = "41 56 56 57 55 53 48 83 EC 20 45 89 C6 89 D3 48 89 CE 80 3D ?? ?? ?? ?? 00 74 ?? 80 3D ?? ?? ?? ?? 00 0F 85 ?? ?? ?? ?? 48 8B 4E 48"
+rva = 0x11A18460
+required = false
+
+[version.functions.dropdown_setting_get_dropdown]
+# MonoDropdownSetting.get_dropdown()
+pattern = "56 57 53 48 83 EC 20 48 89 CE 80 3D ?? ?? ?? ?? 00 74 ?? 48 8B 5E 40 48 85 DB 74 ?? 48 8B 3D ?? ?? ?? ?? 48 8B 73 68 48 85 F6 74 ?? 48 83 7E 10 00 75 ?? 48 89 D9 E8 ?? ?? ?? ?? 48 8B 73 68 48 85 F6 74 ?? 48 83 7E 10 00 74 ?? 48 8B 47 20 48 8B 58 10 48 85 DB 74 ?? F6 83 C8 00 00 00 01 74 ?? 48 89 F1 48 89 DA 48 83 C4 20 5B 5F 5E E9 ?? ?? ?? ?? 31 C0 48 83 C4 20 5B 5F 5E C3 B9 C4 99 02 00"
+rva = 0xF46FEF0
+required = false
+
+[version.functions.dropdown_setting_set_description]
+# MonoDropdownSetting.set_description(string)
+pattern = "56 48 83 EC 20 48 89 D0 48 89 CA 80 3D ?? ?? ?? ?? 00 75 ?? 48 8B 72 38 80 3D ?? ?? ?? ?? 00 0F 85 ?? ?? ?? ?? 48 85 F6 74 ?? 48 83 7E 10 00 74 ?? 48 85 C0 74 ?? 4C 8B 05 ?? ?? ?? ?? 48 8B 15 ?? ?? ?? ?? 48 89 C1 E8 ?? ?? ?? ?? 48 8B 0E 4C 8B 89 58 03 00 00 48 89 F1 48 89 C2 45 31 C0 48 83 C4 20 5E 49 FF E1 90 48 83 C4 20 5E C3 48 8B 05 ?? ?? ?? ?? 48 8B 50 10 48 8B 06 48 8B 80 58 03 00 00 48 89 F1 45 31 C0 48 83 C4 20 5E 48 FF E0 48 8B 0D ?? ?? ?? ?? 48 8B 89 90 39 02 00 48 8B 89 A0 1F 47 00"
+rva = 0xF46FFC0
+required = false
+
+[version.functions.setting_item_set_active]
+# MonoBaseSettingItem.SetSettingActive(bool)
+pattern = "56 57 53 48 83 EC 20 89 D3 48 89 CE 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 00 0F 85 ?? ?? ?? ?? 88 5E 30"
+rva = 0xB7C6420
+required = false
+
+[version.functions.graphic_setting_labels]
+# CNIOMGKAIJM.KMFKHGLKGHC.KJCHMOPHGDK(OJBCBBBGDMN): List<string> or null
+pattern = "57 48 83 EC 28 89 CE 80 3D ?? ?? ?? ?? 00 75 ?? 48 8B 0D ?? ?? ?? ?? 80 B9 C7 00 00 00 00 0F 84 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 05"
+offset = -1
+rva = 0x1439A520
+required = false
+
 [version.settings_menu]
 context_view = 0x2E8             # ABOBEFKCDJB.EIBHHLHHNHC (MonoSettingPage)
 context_selected_tab = 0x54C     # ABOBEFKCDJB.HJEHIFBDBPB
@@ -150,60 +460,6 @@ aa_fsr2_value = 1                # KEKDFKOAMGF(AntiAliasing) for FSR 2: saved AA
 setting_active = 0x30            # MonoBaseSettingItem.ADHFKEKHBBJ, written by SetSettingActive
 setting_description = 0x38       # MonoDropdownSetting._description (Text)
 vsync_setting_type = 7           # OJBCBBBGDMN.VSync; the game applies (stored value == 2) as vSyncCount 1
-
-[version.methods]
-# Managed method RVAs from dump.cs, called natively with a null MethodInfo
-object_get_type = 0x19B37C50                       # System.Object.GetType()
-activator_create_instance = 0x19AC5B20             # System.Activator.CreateInstance(Type)
-array_create_instance = 0x19CA02E0                 # System.Array.CreateInstance(Type, int)
-string_fast_allocate = 0x19ADF130                  # System.String.FastAllocateString(int)
-object_op_implicit = 0x1A258F80                    # UnityEngine.Object.op_Implicit(Object)
-object_get_name = 0x1A258CF0                       # UnityEngine.Object.get_name()
-object_set_name = 0x1A258D00                       # UnityEngine.Object.set_name(string)
-object_destroy = 0x1A258C10                        # UnityEngine.Object.Destroy(Object)
-object_instantiate = 0x1A259250                    # UnityEngine.Object.Instantiate(Object, Transform)
-component_get_game_object = 0x1A2626B0             # Component.get_gameObject()
-component_get_transform = 0x1A262690               # Component.get_transform()
-component_get_component = 0x1A2626E0               # Component.GetComponent(Type)
-component_get_components_in_children = 0x1A262850  # Component.GetComponentsInChildren(Type, bool)
-game_object_get_active_self = 0x1A241710           # GameObject.get_activeSelf()
-game_object_get_active_in_hierarchy = 0x1A241720   # GameObject.get_activeInHierarchy()
-game_object_set_active = 0x1A241700                # GameObject.SetActive(bool)
-transform_get_parent = 0x1A25A8D0                  # Transform.get_parent()
-transform_get_child_count = 0x1A25E450             # Transform.get_childCount()
-transform_get_child = 0x1A25E5B0                   # Transform.GetChild(int)
-transform_get_sibling_index = 0x1A25E4A0           # Transform.GetSiblingIndex()
-transform_set_sibling_index = 0x1A25E490           # Transform.SetSiblingIndex(int)
-transform_set_as_last_sibling = 0x1A25E480         # Transform.SetAsLastSibling()
-transform_find = 0x1A25E4B0                        # Transform.Find(string)
-selectable_get_interactable = 0x1A3380E0           # UI.Selectable.get_interactable()
-selectable_set_interactable = 0x1A3380F0           # UI.Selectable.set_interactable(bool)
-selectable_get_is_pointer_down = 0x1A3383F0        # UI.Selectable.get_isPointerDown()
-selectable_get_is_pointer_inside = 0x1A3383D0      # UI.Selectable.get_isPointerInside()
-text_get_text = 0x1A33FE50                         # UI.Text.get_text(), virtual but never overridden here
-text_set_text = 0x1A33FE60                         # UI.Text.set_text(string)
-option_data_get_text = 0x1A348E30                  # UI.Dropdown.OptionData.get_text()
-option_data_set_text = 0x1A348E40                  # UI.Dropdown.OptionData.set_text(string)
-dropdown_get_value = 0x1A334BC0                    # UI.Dropdown.get_value()
-dropdown_set_value = 0x1A334BD0                    # UI.Dropdown.set_value(int)
-dropdown_refresh_shown_value = 0x1A334950          # UI.Dropdown.RefreshShownValue()
-dropdown_get_options = 0x1A334B40                  # UI.Dropdown.get_options()
-dropdown_clear_options = 0x1A335440                # UI.Dropdown.ClearOptions()
-dropdown_get_caption_text = 0x1A334AC0             # UI.Dropdown.get_captionText()
-dropdown_get_on_value_changed = 0x1A334B90         # UI.Dropdown.get_onValueChanged()
-dropdown_extension_has_dropdown_list = 0x9FAAA60   # MonoDropdownExtention.HasDropdownList()
-dropdown_extension_hide = 0x9FA98B0                # MonoDropdownExtention.Hide()
-unity_event_remove_all_listeners = 0x1A256940      # UnityEventBase.RemoveAllListeners()
-tab_group_update_select = 0xB859F40                # MonoTabGroup.UpdateSelect(int)
-setting_page_add_other_group = 0x10E1CBF0          # MonoSettingPage.AddOtherSettingGroup()
-reusable_list_remove = 0xA004880                   # MonoReusableList.Remove(MonoReusableListItem)
-setting_group_set_title = 0x11A17F30               # MonoSettingGroup.set_title(string)
-setting_group_clear_all = 0x11A18020               # MonoSettingGroup.ClearAll()
-setting_group_add_dropdown = 0x11A18460            # MonoSettingGroup.AddDropdownSetting(bool, bool)
-dropdown_setting_get_dropdown = 0xF46FEF0          # MonoDropdownSetting.get_dropdown()
-dropdown_setting_set_description = 0xF46FFC0       # MonoDropdownSetting.set_description(string)
-setting_item_set_active = 0xB7C6420                # MonoBaseSettingItem.SetSettingActive(bool)
-graphic_setting_labels = 0x1439A520                # CNIOMGKAIJM.KMFKHGLKGHC.KJCHMOPHGDK(OJBCBBBGDMN): List<string> or null
 
 [version.fsr2_fields]
 jitter_spread = 0x10
