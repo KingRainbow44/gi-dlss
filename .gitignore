@@ -6,3 +6,4 @@ dist/*
 !dist/build.sh
 !dist/build.bat
 *.log
+.idea/

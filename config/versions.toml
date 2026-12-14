@@ -512,3 +512,484 @@ fsr2_reset_history = "FFX_FSR2.ResetHistory 0x6F1E330 is 13 bytes (sets m_ResetH
 render_call_site = "PostProcessLayer.Render calls FFX_FSR2.Render once, at RVA 0x71B790B"
 jitter_call_site = "PostProcessLayer.OnPreCull calls ConfigureJitteredProjectionMatrix at RVA 0x71B4BBF (Prepare is inlined there)"
 cut_candidates = "Unverified transition hooks from dump.cs: ManagerController.ClearInLevelManagersOnPlayerTransfer 0x71535A0, ClearGlobalManagersOnLevelDestroy 0x71536E0, WorldShiftManager.UpdateAllAgentPosition 0x70FA760, CriWare.CriMana.Player.Start 0x717C410 / Stop 0x717C850, MoleMole.Miscs.PauseLevelTime 0x131E46E0, MoleMole.Miscs.IsInLoadingScene 0x131EE6C0, Cinemachine.PostFX.CinemachinePostProcessing.OnCameraCut 0x6E87E50"
+
+[[version]]
+game_version = "7.3.0"
+exe_size = 365295016
+
+[version.functions.fsr2_render]
+# UnityEngine.Rendering.PostProcessing.FFX_FSR2.Render(PostProcessRenderContext)
+pattern = "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 18 02 00 00 0F 29 B4 24 00 02 00 00 4C 8B B1 88 00 00 00"
+rva = 0x6D32A50
+required = true
+
+[version.functions.fsr2_configure_jittered_projection_matrix]
+# FFX_FSR2.ConfigureJitteredProjectionMatrix(Camera, bool); prologue is not unique, match starts at +12
+pattern = "44 0F 29 94 24 30 01 00 00 44 0F 29 8C 24 20 01 00 00 44 0F 29 84 24 10 01 00 00 0F 29 BC 24 00 01 00 00 0F 29 B4 24 F0 00 00 00 48 85 D2"
+offset = -12
+rva = 0x6D2F9E0
+required = true
+
+[version.functions.fsr2_update_uniform_params]
+# FFX_FSR2.UpdateUniformParams(Camera)
+pattern = "41 57 41 56 56 57 55 53 48 83 EC 68 44 0F 29 44 24 50 0F 29 7C 24 40 0F 29 74 24 30 48 C7 44 24 28 00 00 00 00"
+rva = 0x6D34100
+required = false
+
+[version.functions.post_process_layer_reset_history]
+# PostProcessLayer.ResetHistory()
+pattern = "55 56 57 53 48 83 EC 48 48 8D 6C 24 40 48 C7 45 F8 FE FF FF FF 48 89 4D E8 48 8B B1 30 02 00 00"
+rva = 0x6F1F180
+required = false
+
+[version.functions.post_process_layer_on_pre_cull]
+# PostProcessLayer.OnPreCull()
+pattern = "56 57 55 53 48 81 EC 48 02 00 00 44 0F 29 94 24 30 02 00 00"
+rva = 0x6F18D70
+required = false
+
+[version.functions.post_process_layer_render]
+# PostProcessLayer.Render(PostProcessRenderContext)
+pattern = "55 41 57 41 56 41 55 41 54 56 57 53 48 81 EC 08 03 00 00 48 8D AC 24 80 00 00 00 48 C7 85 70 02 00 00 FE FF FF FF"
+rva = 0x6F1B230
+required = false
+
+[version.functions.camera_set_use_jittered_projection_matrix_for_transparent_rendering]
+# Native body behind the icall thunk at 0x150EC780 (a bare jmp); FSR 2 calls this body directly
+pattern = "48 89 5C 24 08 57 48 83 EC 20 0F B6 FA 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B 5C 24 30 40 84 FF 0F 95 C1 88 88 C7 0F 00 00"
+rva = 0x4CCFC0
+required = false
+
+[version.functions.camera_reset_vp_matrix_to_current_in_next_frame]
+# Native body of Camera.ResetVPMatrixToCurrentInNextFrame (thunk 0x150ECBE0), sets camera +0x3828
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? C6 80 28 38 00 00 01"
+rva = 0xFC9510
+required = false
+
+[version.functions.settings_update_view]
+# JFPGPCKCLNB.UpdateView() (settings context), tail-called from CHNADEBENIL.Tick
+pattern = "56 48 83 EC 20 48 89 CE 80 3D ?? ?? ?? ?? 01 74 ?? 48 89 F1 E8 ?? ?? ?? ?? 83 BE 14 05 00 00 01"
+rva = 0xD7F7800
+required = false
+
+[version.functions.settings_close_page]
+# JFPGPCKCLNB.ClosePage()
+pattern = "56 48 83 EC 20 48 89 CE 80 3D ?? ?? ?? ?? 00 74 ?? 80 3D ?? ?? ?? ?? 01 74 ?? 48 89 F1 E8 ?? ?? ?? ?? 84 C0 75 ?? 48 89 F1"
+rva = 0xD7F3EE0
+required = false
+
+[version.functions.settings_graphics_build]
+# JFPGPCKCLNB.NOPHNJMLALJ(): ClearGraphicSettingGroups, then builds the Graphics tab's groups; match starts at +44
+pattern = "0F 84 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 8E E8 02 00 00 48 85 C9 0F 84 ?? ?? ?? ?? 48 8B 15 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 0D"
+offset = -44
+rva = 0xD7E6B40
+required = false
+
+[version.functions.settings_dropdown_bind]
+# JFPGPCKCLNB.BJMJKOKCNDO(row, GNIMKLEAKOA type, List<string>): fills one Custom graphics dropdown
+pattern = "41 56 56 57 55 53 48 83 EC 30 4D 89 CE 44 89 C5 48 89 D7 48 89 CE 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 89 C3 48 89 C1 E8 ?? ?? ?? ?? 48 85 DB 0F 84 ?? ?? ?? ?? 48 89 73 10 89 6B 18 4D 85 F6 74 ?? 41 83 7E 18 00 7F ?? 48 83 C4 30 5B 5D 5F 5E 41 5E C3 48 85 FF"
+rva = 0xD7E24C0
+required = false
+
+[version.functions.settings_value_changed]
+# JFPGPCKCLNB.KDBCCAPJEFF(int index, GNIMKLEAKOA type)
+pattern = "56 57 53 48 83 EC 30 44 89 C7 89 D3 48 89 CE 48 C7 44 24 28 00 00 00 00 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 80 B9 C7 00 00 00 00 0F 84 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 85 C0 0F 84 ?? ?? ?? ?? 4C 8B 0D ?? ?? ?? ?? 4C 8D 44 24 28 48 89 C1 89 FA E8 ?? ?? ?? ?? 84 C0 74 ?? 48 8B 4C 24 28 48 85 C9 0F 84 ?? ?? ?? ?? 89 DA 45 31 C0 E8 ?? ?? ?? ?? 89 C3 89 F9 89 DA 41 B0 01 41 B1 01 E8 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 80 B9 C7 00 00 00 00 0F 84 ?? ?? ?? ?? FF C3 89 F9 89 DA 41 B0 01 45 31 C9 E8 ?? ?? ?? ?? 89 F9 E8 ?? ?? ?? ?? 48 89 F1 E8 ?? ?? ?? ?? 48 89 F1 89 FA E8 ?? ?? ?? ?? 48 89 F1 E8 ?? ?? ?? ?? C6 86 53 05 00 00 01 83 FF 05 75 ?? C6 86 2B 05 00 00 01 48 89 F1 E8"
+rva = 0xD7DD030
+required = false
+
+[version.functions.render_scale_get]
+# FKMMDMDCIDB.HHNMLPPIMFH(): stored Render Resolution scale, read by every apply
+pattern = "56 57 48 83 EC 48 0F 29 74 24 30 C7 44 24 2C 00 00 00 00 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 0D"
+rva = 0xC240030
+required = false
+
+[version.functions.render_scale_apply]
+# ODLENDHPHLL.APCPGKBAFKK(): Camera.main layer scale <- HHNMLPPIMFH() via JFAMOKOIIEM
+pattern = "56 48 83 EC 30 0F 29 74 24 20 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 0D ?? ?? ?? ?? 80 B9 C7 00 00 00 00 0F 84 ?? ?? ?? ?? E8"
+rva = 0xEC507C0
+required = false
+
+[version.functions.graphic_setting_get]
+# ELIEJGNGHPL.EKCFEEMIMLO(GNIMKLEAKOA): stored value of one graphics setting
+pattern = "56 48 83 EC 30 89 CA 48 8B 05 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 74 ?? 48 8B 48 30"
+rva = 0xE675920
+required = false
+
+[version.functions.graphic_setting_index]
+# ODLENDHPHLL.OIOLMDLANFO.DDKCADKHCNG(value, GNIMKLEAKOA): dropdown index of a stored value, as the fill uses
+pattern = "55 56 57 48 83 EC 70 48 8D 6C 24 70 48 C7 45 F0 FE FF FF FF 89 D6 89 CF 48 C7 45 D8 00 00 00 00"
+rva = 0xD2ECB80
+required = false
+
+[version.functions.unity_set_target_frame_rate]
+# native Application::SetTargetFrameRate, `mov [rip+X], ecx; ret`; its getter sits 16 bytes before
+pattern = "8B 05 ?? ?? ?? ?? C3 CC CC CC CC CC CC CC CC CC 89 0D ?? ?? ?? ?? C3"
+offset = 16
+rva = 0x1213290
+required = false
+
+[version.functions.unity_get_vsync_count]
+# native QualitySettings.get_vSyncCount (icall thunk 0x1510DFA0 is a bare jmp here): level [+0x40][+0x5C] +0x6C
+pattern = "48 83 EC 28 E8 ?? ?? ?? ?? 48 63 48 5C 48 8B 40 40 48 69 D1 B0 01 00 00 8B 44 02 6C 48 83 C4 28 C3"
+rva = 0x4DC130
+required = false
+
+[version.functions.unity_set_vsync_count]
+# native QualitySettings.set_vSyncCount(int) behind thunk 0x1510DFB0; FKMMDMDCIDB.KOKCKJDNFBP calls it for type 7
+pattern = "40 53 48 83 EC 20 8B D9 E8 ?? ?? ?? ?? 8B D3 48 8B C8 48 83 C4 20 5B E9 ?? ?? ?? ?? CC CC CC CC 48 89 5C 24 08 57 48 83 EC 20 0F B6 FA 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 8B 88 9C 01 00 00"
+rva = 0x4DB930
+required = false
+
+# Managed methods the settings tab calls natively with a null MethodInfo; thunks anchor on neighbouring code
+[version.functions.object_get_type]
+# System.Object.GetType(); the copy at 0x4735E0 matches too, only the rva tells them apart
+pattern = "55 41 57 41 56 41 55 41 54 56 57 53 48 83 EC 58 48 8D 6C 24 50 48 C7 45 00 FE FF FF FF 48 8B 01 48 83 C0 48 48 89 45 F0 48 89 45 E0 83 3D ?? ?? ?? ?? 00 0F 84"
+rva = 0x14B26D00
+required = false
+
+[version.functions.activator_create_instance]
+# System.Activator.CreateInstance(Type)
+pattern = "31 D2 E9 ?? ?? ?? ?? 66 0F 1F 84 00 ?? ?? ?? ?? 56 57 53 48 83 EC 30 48 85 C9"
+rva = 0x14AB2C80
+required = false
+
+[version.functions.array_create_instance]
+# System.Array.CreateInstance(Type, int)
+pattern = "55 41 57 41 56 56 57 53 48 83 EC 38 48 8D 6C 24 30 48 C7 45 00 FE FF FF FF 89 D7"
+rva = 0x14C613A0
+required = false
+
+[version.functions.string_fast_allocate]
+# System.String.FastAllocateString(int); the copy at 0x47E150 matches too, only the rva tells them apart
+pattern = "55 56 48 83 EC 38 48 8D 6C 24 30 48 C7 45 00 FE FF FF FF 85 C9 0F 84 ?? ?? ?? ?? 89 CE 8D 04 75 02 00 00 00 48 98 4C 8D 48 14 89 C9 49 39 C9 0F 82"
+rva = 0x14AC9C90
+required = false
+
+[version.functions.object_op_implicit]
+# UnityEngine.Object.op_Implicit(Object)
+pattern = "48 85 C9 74 ?? 48 83 79 10 00 0F 95 C0 C3 31 C0 C3 66 66 66 66 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? 48 85 C9"
+rva = 0x150F29C0
+required = false
+
+[version.functions.object_get_name]
+# Native body behind the jmp thunk at 0x150F2730, UnityEngine.Object.get_name()
+pattern = "40 53 48 81 EC 80 00 00 00 48 8B D9 48 85 C9 0F 84 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 85 C0 0F 84 ?? ?? ?? ?? 48 8B 10 48 8B C8 FF 52 58 48 85 C0 0F 85 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? 48 85 C0 0F 84 ?? ?? ?? ?? 8B 40 0C 48 8D 0D ?? ?? ?? ?? 48 C1 E8 15 48 8D 15 ?? ?? ?? ?? 48 8B 04 C1 48 8D 4C 24 50 4C 8B 40 10 E8 ?? ?? ?? ?? 48 8B 08 48 85 C9 75 ?? 48 8D 48 08 33 C0 C6 44 24 40 00 48 89 44 24 38 4C 8D 05 ?? ?? ?? ?? 89 44 24 30 41 B9 9C 02 00 00 89 44 24 28 33 D2 C7 44 24 20 01 00 00 00 E8 ?? ?? ?? ?? 48 8B 4C 24 50 48 85 C9 74 ?? 48 83 7C 24 58 00 76 ?? 8B 54 24 70 E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? 48 81 C4 80 00 00 00 5B E9"
+rva = 0x4C6C20
+required = false
+
+[version.functions.object_set_name]
+# Native body behind the jmp thunk at 0x150F2740, UnityEngine.Object.set_name(string)
+pattern = "48 89 5C 24 10 57 48 83 EC 50 48 89 54 24 60 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 8B F8 48 85 C0 74 ?? 48 8B 08"
+rva = 0x4CC7E0
+required = false
+
+[version.functions.object_destroy]
+# Native body of Object.Destroy(Object, float) behind the thunk at 0x150F2640
+pattern = "48 83 EC 38 0F 29 74 24 20 0F 28 F1 E8 ?? ?? ?? ?? 0F 28 CE"
+rva = 0x4C09F0
+required = false
+
+[version.functions.object_instantiate]
+# UnityEngine.Object.Instantiate(Object, Transform)
+pattern = "45 31 C0 E9 ?? ?? ?? ?? 0F 1F 84 00 ?? ?? ?? ?? 56 57 48 83 EC 28 48 85 D2 74 ?? 48 83 7A 10 00"
+rva = 0x150F2C50
+required = false
+
+[version.functions.component_get_game_object]
+# Native body behind the jmp thunk at 0x150FABD0, Component.get_gameObject()
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 89 7C 24 38 48 8B 78 40 48 85 FF 75 ?? 48 8B CB E8 ?? ?? ?? ?? 48 8D 15 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 48 8B D7 48 8D 4C 24 30 E8 ?? ?? ?? ?? 48 8B 7C 24 38 48 8B 00 48 83 C4 20 5B C3 48 8B CB E8 ?? ?? ?? ?? CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC CC 40 53 48 83 EC 30"
+rva = 0x4CADA0
+required = false
+
+[version.functions.component_get_transform]
+# Native body behind the jmp thunk at 0x150FABB0, Component.get_transform()
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B 50 40"
+rva = 0x4BE5A0
+required = false
+
+[version.functions.game_object_get_component]
+# Native body of GameObject.GetComponent(Type), the tail call of Component.GetComponent at 0x150FAC00
+pattern = "48 89 5C 24 10 57 48 83 EC 50 48 8B F9 48 85 D2"
+rva = 0x4C1830
+required = false
+
+[version.functions.component_get_components_in_children]
+# Component.GetComponentsInChildren(Type, bool)
+pattern = "56 53 48 83 EC 28 44 89 C3 48 89 D6 E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 89 C1 48 89 F2 41 89 D8 48 83 C4 28 5B 5E E9 ?? ?? ?? ?? E8 ?? ?? ?? ?? CC 45 31 C0 E9 ?? ?? ?? ?? 0F 1F 84 00 ?? ?? ?? ?? 56 53 48 83 EC 28 44 89 C3 48 89 D6 E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 89 C1 48 89 F2 41 89 D8 48 83 C4 28 5B 5E E9 ?? ?? ?? ?? E8 ?? ?? ?? ?? CC 56"
+rva = 0x150FACF0
+required = false
+
+[version.functions.game_object_get_active_self]
+# Native body behind the jmp thunk at 0x150DDE80, GameObject.get_activeSelf()
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 0F B6 80 F6 01 00 00"
+rva = 0x4D0FD0
+required = false
+
+[version.functions.game_object_get_active_in_hierarchy]
+# Native body behind the jmp thunk at 0x150DDE90, GameObject.get_activeInHierarchy()
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B C8 48 83 C4 20 5B E9 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? CC CC CC 48 89 5C 24 08 57 48 83 EC 20 48 8B FA 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? F3 0F 10 80 FC 00 00 00"
+rva = 0x4D1480
+required = false
+
+[version.functions.game_object_set_active]
+# Native body behind the jmp thunk at 0x150DDE70, GameObject.SetActive(bool)
+pattern = "48 89 5C 24 08 57 48 83 EC 20 0F B6 FA 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 40 84 FF 48 8B C8 0F 95 C2 48 8B 5C 24 30 48 83 C4 20 5F E9 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? CC 48 83 EC 28 E8 ?? ?? ?? ?? 8B 80 D8 00 00 00"
+rva = 0x4C12D0
+required = false
+
+[version.functions.transform_get_parent]
+# Native body behind the jmp thunk at 0x150F41E0, Transform.get_parent()
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B 90 A0 00 00 00"
+rva = 0x4C6250
+required = false
+
+[version.functions.transform_get_child_count]
+# Native body behind the jmp thunk at 0x150F74F0, Transform.get_childCount()
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 8B 80 90 00 00 00"
+rva = 0x4C6300
+required = false
+
+[version.functions.transform_get_child]
+# Native body behind the jmp thunk at 0x150F7650, Transform.GetChild(int)
+pattern = "48 89 5C 24 10 57 48 83 EC 20 48 63 DA 48 8B F9"
+rva = 0x4C6600
+required = false
+
+[version.functions.transform_get_sibling_index]
+# Native body behind the jmp thunk at 0x150F7540, Transform.GetSiblingIndex()
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B C8 48 83 C4 20 5B E9 ?? ?? ?? ?? 48 8B CB E8 ?? ?? ?? ?? CC CC CC 48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 40"
+rva = 0x4C8B00
+required = false
+
+[version.functions.transform_set_sibling_index]
+# Native body behind the jmp thunk at 0x150F7530, Transform.SetSiblingIndex(int)
+pattern = "48 89 5C 24 08 57 48 83 EC 20 8B FA 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 41 B0 01"
+rva = 0x4C8720
+required = false
+
+[version.functions.transform_set_as_last_sibling]
+# Native body behind the jmp thunk at 0x150F7520, Transform.SetAsLastSibling()
+pattern = "40 53 48 83 EC 20 48 8B D9 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 41 B0 01 BA FF FF FF 7F"
+rva = 0x4C7840
+required = false
+
+[version.functions.transform_find]
+# Native body behind the jmp thunk at 0x150F7550, Transform.Find(string)
+pattern = "48 8B 38 48 85 FF 75 ?? 48 8D 78 08 48 85 DB 74 ?? 48 8B CB E8 ?? ?? ?? ?? 48 85 C0 74 ?? 45 33 C0 48 8B D7 48 8B C8 E8 ?? ?? ?? ?? 48 8B D0"
+offset = -33
+rva = 0x4C7220
+required = false
+
+[version.functions.selectable_get_interactable]
+# UI.Selectable.get_interactable()
+pattern = "8A 81 B0 00 00 00 C3 66 0F 1F 84 00 ?? ?? ?? ?? 41 56 56 57 53 48 83 EC 28 48 89 CE"
+rva = 0x151AD1E0
+required = false
+
+[version.functions.selectable_set_interactable]
+# UI.Selectable.set_interactable(bool)
+pattern = "41 56 56 57 53 48 83 EC 28 48 89 CE 48 8D B9 B0 00 00 00"
+rva = 0x151AD1F0
+required = false
+
+[version.functions.selectable_get_is_pointer_down]
+# UI.Selectable.get_isPointerDown()
+pattern = "8A 81 C9 00 00 00 C3 66 0F 1F 84 00 ?? ?? ?? ?? 88 91 C9 00 00 00"
+rva = 0x151AD4E0
+required = false
+
+[version.functions.selectable_get_is_pointer_inside]
+# UI.Selectable.get_isPointerInside()
+pattern = "8A 81 C8 00 00 00 C3 66 0F 1F 84 00 ?? ?? ?? ?? 88 91 C8 00 00 00 C3 66 0F 1F 84 00 ?? ?? ?? ?? 8A 81 C9 00 00 00"
+rva = 0x151AD4C0
+required = false
+
+[version.functions.text_get_text]
+# UI.Text.get_text(), virtual but never overridden here
+pattern = "48 8B 81 E0 00 00 00 C3 0F 1F 84 00 ?? ?? ?? ?? 56 57 48 83 EC 28 48 89 CE 48 85 D2"
+rva = 0x151B3270
+required = false
+
+[version.functions.text_set_text]
+# UI.Text.set_text(string)
+pattern = "56 57 48 83 EC 28 48 89 CE 48 85 D2 74 ?? 8B 42 10"
+rva = 0x151B3280
+required = false
+
+[version.functions.option_data_get_text]
+# UI.Dropdown.OptionData.get_text()
+pattern = "48 8B 41 10 C3 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? 48 89 51 10 C3 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? 48 8B 41 18 C3 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? 48 89 51 18 C3 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? C3 66 66 66 66 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? 48 89 51 10"
+rva = 0x151BC7C0
+required = false
+
+[version.functions.option_data_set_text]
+# UI.Dropdown.OptionData.set_text(string)
+pattern = "48 89 51 10 C3 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? 48 8B 41 18 C3 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? 48 89 51 18 C3 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? C3 66 66 66 66 66 66 2E 0F 1F 84 00 ?? ?? ?? ?? 48 89 51 10"
+rva = 0x151BC7D0
+required = false
+
+[version.functions.dropdown_get_value]
+# UI.Dropdown.get_value()
+pattern = "8B 81 00 01 00 00 C3 66 0F 1F 84 00 ?? ?? ?? ?? 56 57 48 83 EC 28 89 D7 48 89 CE 80 3D ?? ?? ?? ?? 00 0F 84"
+rva = 0x151AA4E0
+required = false
+
+[version.functions.dropdown_set_value]
+# UI.Dropdown.set_value(int)
+pattern = "56 57 48 83 EC 28 89 D7 48 89 CE 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? E8"
+rva = 0x151AA4F0
+required = false
+
+[version.functions.dropdown_refresh_shown_value]
+# UI.Dropdown.RefreshShownValue()
+pattern = "56 57 53 48 83 EC 20 48 89 CE 48 8B 0D ?? ?? ?? ?? 80 B9 C7 00 00 00 00 0F 84 ?? ?? ?? ?? 48 8B 86 08 01 00 00"
+rva = 0x151AA260
+required = false
+
+[version.functions.dropdown_get_options]
+# UI.Dropdown.get_options()
+pattern = "48 83 EC 28 48 8B 81 08 01 00 00 48 85 C0 74 ?? 48 8B 40 10"
+rva = 0x151AA460
+required = false
+
+[version.functions.dropdown_clear_options]
+# UI.Dropdown.ClearOptions()
+pattern = "56 48 83 EC 20 48 89 CE 80 3D ?? ?? ?? ?? 00 74 ?? 48 8B 86 08 01 00 00"
+rva = 0x151AABE0
+required = false
+
+[version.functions.dropdown_get_caption_text]
+# UI.Dropdown.get_captionText()
+pattern = "48 8B 81 E0 00 00 00 C3 0F 1F 84 00 ?? ?? ?? ?? 48 89 91 E0 00 00 00 E9"
+rva = 0x151AA3E0
+required = false
+
+[version.functions.dropdown_get_on_value_changed]
+# UI.Dropdown.get_onValueChanged()
+pattern = "48 8B 81 10 01 00 00 C3 0F 1F 84 00 ?? ?? ?? ?? 48 89 91 10 01 00 00 C3 0F 1F 84 00 ?? ?? ?? ?? 8A 81 39 01 00 00"
+rva = 0x151AA4B0
+required = false
+
+[version.functions.dropdown_extension_has_dropdown_list]
+# MonoDropdownExtention.HasDropdownList()
+pattern = "80 3D ?? ?? ?? ?? 01 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8B 15 ?? ?? ?? ?? 48 89 C1 E8 ?? ?? ?? ?? 48 85 C0 74 ?? 48 83 78 10 00 0F 95 C0"
+offset = -14
+rva = 0x8E09780
+required = false
+
+[version.functions.dropdown_extension_hide]
+# MonoDropdownExtention.Hide()
+pattern = "56 48 83 EC 20 48 89 CE 80 3D ?? ?? ?? ?? 01 74 ?? 48 89 F1 E8 ?? ?? ?? ?? C6 86 6C 01 00 00 00"
+rva = 0x8E081B0
+required = false
+
+[version.functions.unity_event_remove_all_listeners]
+# UnityEventBase.RemoveAllListeners()
+pattern = "56 48 83 EC 20 48 8B 71 10 48 85 F6 74 ?? 48 8B 4E 18"
+rva = 0x150F0B80
+required = false
+
+[version.functions.tab_group_update_select]
+# MonoTabGroup.UpdateSelect(int)
+pattern = "41 56 56 57 53 48 83 EC 38 89 D6 48 89 CF 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 47 18 48 85 C0 0F 84 ?? ?? ?? ?? 39 70 18"
+rva = 0xA04DCF0
+required = false
+
+[version.functions.setting_page_add_other_group]
+# MonoSettingPage.AddOtherSettingGroup()
+pattern = "56 48 83 EC 20 80 3D ?? ?? ?? ?? 00 74 ?? 80 3D ?? ?? ?? ?? 01 74 ?? 48 8B 89 A0 00 00 00 48 85 C9 0F 84"
+rva = 0xDA5CB90
+required = false
+
+[version.functions.reusable_list_remove]
+# MonoReusableList.Remove(MonoReusableListItem)
+pattern = "56 57 48 83 EC 28 80 3D ?? ?? ?? ?? 00 74 ?? 80 3D ?? ?? ?? ?? 01 74 ?? 48 85 D2 74 ?? 48 83 7A 10 00 74 ?? 48 8B 41 40"
+rva = 0x8E48330
+required = false
+
+[version.functions.setting_group_set_title]
+# MonoSettingGroup.set_title(string)
+pattern = "48 83 EC 28 49 89 D0 48 89 CA 80 3D ?? ?? ?? ?? 01 74 ?? 48 8B 4A 20 4C 89 C2 45 31 C0 48 83 C4 28 E9 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 8B 80 A0 21 02 00 48 8B 88 08 6F 58 00"
+rva = 0xE357400
+required = false
+
+[version.functions.setting_group_clear_all]
+# MonoSettingGroup.ClearAll()
+pattern = "56 48 83 EC 20 48 89 CE 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 4E 38 48 85 C9 74 ?? 48 83 79 10 00 74 ?? 31 D2 E8 ?? ?? ?? ?? 48 8B 4E 40"
+rva = 0xE3570A0
+required = false
+
+[version.functions.setting_group_add_dropdown]
+# MonoSettingGroup.AddDropdownSetting(bool, bool)
+pattern = "56 57 53 48 83 EC 20 44 89 C3 89 D7 48 89 CE 80 3D ?? ?? ?? ?? 00 74 ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 48 8B 4E 48"
+rva = 0xE3575A0
+required = false
+
+[version.functions.dropdown_setting_get_dropdown]
+# MonoDropdownSetting.get_dropdown()
+pattern = "56 48 83 EC 20 80 3D ?? ?? ?? ?? 00 74 ?? 48 8B 49 40 48 85 C9 74 ?? 48 8B 15 ?? ?? ?? ?? 48 83 C4 20 5E E9 ?? ?? ?? ?? 48 89 CE B9 89 4E 02 00"
+rva = 0xC74DAD0
+required = false
+
+[version.functions.dropdown_setting_set_description]
+# MonoDropdownSetting.set_description(string)
+pattern = "48 83 EC 28 49 89 D0 48 89 CA 80 3D ?? ?? ?? ?? 01 74 ?? 48 8B 4A 38 4C 89 C2 45 31 C0 48 83 C4 28 E9 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 8B 80 A0 21 02 00 48 8B 88 98 20 14 00"
+rva = 0xC74DB20
+required = false
+
+[version.functions.setting_item_set_active]
+# MonoBaseSettingItem.SetSettingActive(bool)
+pattern = "56 57 53 48 83 EC 20 89 D3 48 89 CE 80 3D ?? ?? ?? ?? 00 0F 84 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 01 0F 84 ?? ?? ?? ?? 88 5E 30"
+rva = 0x9FE2D40
+required = false
+
+[version.functions.graphic_setting_labels]
+# ODLENDHPHLL.OIOLMDLANFO.PGIKOHFBPEB(GNIMKLEAKOA): List<string> or null
+pattern = "89 CE 48 C7 44 24 28 00 00 00 00 80 3D ?? ?? ?? ?? 01 74 ?? 48 8B 0D ?? ?? ?? ?? 80 B9 C7 00 00 00 00 74 ?? E8 ?? ?? ?? ?? 48 8B 05"
+offset = -5
+rva = 0xD2ECAE0
+required = false
+
+[version.settings_menu]
+context_view = 0x318             # JFPGPCKCLNB.DDBPCHODLBD (MonoSettingPage)
+context_selected_tab = 0x514     # JFPGPCKCLNB.EBGHKJPECCB
+context_navigation_rows = 0x2E8  # JFPGPCKCLNB.LNKPODBGLLJ (List<MonoBaseSettingItem>)
+page_title = 0x50                # MonoSettingPage._settingTabTitle
+page_tabs = 0x58                 # MonoSettingPage._settingCategoryTabs
+page_other_list = 0xA0           # MonoSettingPage._otherSetting
+page_graphics_list = 0x78        # MonoSettingPage._graphicSetting; shown row 0 is the "Graphics" group
+tabs_buttons = 0x18              # MonoTabGroup._buttons
+list_shown_rows = 0x40           # MonoReusableList.NPFGDALOMEE
+group_slider_preprocess = 0xA0   # MonoSettingGroup.onSliderSettingPreprocess
+other_tab_index = 8
+graphics_tab_index = 2
+fps_setting_type = 1             # GNIMKLEAKOA.TargetFrameRate
+text_language = 0x56EC9F0        # data RVA of LKEPMAAIJDI.OLCMPJMKIDK (i32 MMKMPEOEAAG), 0 before its cctor
+render_resolution_type = 2       # GNIMKLEAKOA.RenderResolution
+anti_aliasing_type = 8           # GNIMKLEAKOA.AntiAliasing
+aa_fsr2_value = 1                # carried from 7.2.0, not yet read on 7.3.0
+setting_active = 0x30            # MonoBaseSettingItem.KJMNNBHHILH, written by SetSettingActive
+setting_description = 0x38       # MonoDropdownSetting._description (Text)
+vsync_setting_type = 7           # GNIMKLEAKOA.VSync; the game applies (stored value == 2) as vSyncCount 1
+
+[version.fsr2_fields]
+jitter_spread = 0x10
+force_jitter = 0x14
+downscale_ratio = 0x24
+jitter = 0x28
+reset_history = 0x50
+history_ping_pong = 0x54
+frame_index = 0x58
+jitter_phase_count = 0x5C
+render_size = 0x60
+max_render_size = 0x68
+display_size = 0x70
+
+[version.notes]
+source = "Patterns generated with gi_dlss_sigscan --suggest on the 7.3.0 on-disk exe; names and RVAs from the 7.3.0 dump.cs, obfuscated names mapped from 7.2.0 by signature and call graph"
+image = "The 7.3.0 on-disk exe has plaintext .text and il2cpp sections (dump.cs RVAs and file offsets line up with them); not yet compared with a running image"
+shaders = "No [version.shaders] yet: FFX_FSR2 gained mfsr2EnableSharpening, mfsr2Sharpness, m_NativeJitterOffset, m_NativeOutput and m_NativeMotionVectors, so the 7.2.0 fingerprints are unconfirmed until a trace (docs/TRACING.md)"
+fsr2_reset_history = "FFX_FSR2.ResetHistory 0x6D2F3F0 is 13 bytes (sets m_ResetHistory = 1 and zeroes m_FrameIndex and m_JitterPhaseCount); hook PostProcessLayer.ResetHistory instead"
+render_call_site = "PostProcessLayer.Render calls FFX_FSR2.Render once, at RVA 0x6F1B816"
+jitter_call_site = "PostProcessLayer.OnPreCull calls ConfigureJitteredProjectionMatrix(camera, false) at RVA 0x6F19306 (Prepare is inlined there)"
+cut_candidates = "Unverified transition hooks from dump.cs: ManagerController.ClearInLevelManagersOnPlayerTransfer 0x6EC9AE0, ClearGlobalManagersOnLevelDestroy 0x6EC9C00, WorldShiftManager.UpdateAllAgentPosition 0x6E785C0, CriWare.CriMana.Player.Start 0x6EF1790 / Stop 0x6EF1870, MoleMole.Miscs.PauseLevelTime 0xF4F0640, MoleMole.Miscs.IsInLoadingScene 0xF5246F0, Cinemachine.PostFX.CinemachinePostProcessing.OnCameraCut 0x6CB4A90"

@@ -19,6 +19,8 @@ const VSYNC_COUNT: usize = 0x6C;
 const SETTER_CODE: [u8; 24] = [
     0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x8B, 0xD9, 0xE8, 0, 0, 0, 0, 0x48, 0x8B, 0xC8, 0x8B, 0xD3, 0x48, 0x83, 0xC4, 0x20, 0x5B, 0xE9,
 ];
+/// `mov rcx, rax; mov edx, ebx` at 13..18; 7.3 emits the two moves the other way round.
+const SETTER_MOVES: [u8; 5] = [0x48, 0x8B, 0xC8, 0x8B, 0xD3];
 const LOGGED_OVERRIDES: u32 = 10;
 const DLSSG_UNKNOWN: u8 = 0;
 const DLSSG_NO: u8 = 1;
@@ -183,7 +185,9 @@ fn checked_setter(setter: usize) -> Result<usize, String> {
 }
 
 fn setter_matches(bytes: &[u8; SETTER_CODE.len()]) -> bool {
-    bytes.iter().zip(SETTER_CODE).enumerate().all(|(i, (&byte, expected))| (9..13).contains(&i) || byte == expected)
+    let moves = &bytes[13..18];
+    bytes.iter().zip(SETTER_CODE).enumerate().all(|(i, (&byte, expected))| (9..18).contains(&i) || byte == expected)
+        && (moves == SETTER_MOVES || (moves[..2] == SETTER_MOVES[3..] && moves[2..] == SETTER_MOVES[..3]))
 }
 
 /// GetQualitySettings, from the call in a getter that reads the offsets this module assumes.
@@ -472,6 +476,11 @@ mod tests {
         let mut bytes = SETTER_CODE;
         bytes[9..13].copy_from_slice(&0x00E3_0557i32.to_le_bytes());
         assert!(setter_matches(&bytes));
+        bytes[13..18].copy_from_slice(&[0x8B, 0xD3, 0x48, 0x8B, 0xC8]);
+        assert!(setter_matches(&bytes));
+        bytes[13..18].copy_from_slice(&[0x8B, 0xD3, 0x8B, 0xD3, 0xC8]);
+        assert!(!setter_matches(&bytes));
+        bytes[13..18].copy_from_slice(&SETTER_MOVES);
         bytes[7] = 0xDA;
         assert!(!setter_matches(&bytes));
     }
