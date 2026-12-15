@@ -7,8 +7,8 @@ use serde::Deserialize;
 #[derive(Clone, Debug, Deserialize)]
 #[serde(default)]
 pub struct ShaderProfile {
-    /// The game's single-pass FSR 2 pixel shader (DXBC hash).
-    pub fsr2_pass: String,
+    /// The game's single-pass FSR 2 pixel shader variants (DXBC hashes).
+    pub fsr2_pass: Vec<String>,
     pub camera_motion: String,
     /// Context final blit that copies the FSR 2 output into the backbuffer; the UI draws after it.
     pub final_blit: String,
@@ -35,7 +35,7 @@ pub struct ShaderProfile {
 impl Default for ShaderProfile {
     fn default() -> Self {
         Self {
-            fsr2_pass: "31bfa1159f86012c20cd8c7ec4dfaea9".into(),
+            fsr2_pass: vec!["31bfa1159f86012c20cd8c7ec4dfaea9".into()],
             camera_motion: "e6798243e1ec2757584f4282620bdf02".into(),
             final_blit: "e9d4f58a5225108069755b3ace932627".into(),
             smaa_prepass: vec![

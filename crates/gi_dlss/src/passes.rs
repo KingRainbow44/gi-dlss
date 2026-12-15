@@ -19,7 +19,7 @@ pub fn classify(kind: ShaderKind, reflection: &Reflection) -> ShaderRole {
     }
     let profile = crate::profile::get();
     let hash = reflection.hash_hex();
-    if hash == profile.fsr2_pass {
+    if profile.fsr2_pass.iter().any(|h| *h == hash) {
         ShaderRole::Fsr2
     } else if hash == profile.camera_motion {
         ShaderRole::CameraMotion

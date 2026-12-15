@@ -476,7 +476,7 @@ display_size = 0x68
 
 [version.shaders]
 # DXBC hashes (container bytes 4..20) of the pixel shaders gi-dlss keys on; capture procedure in docs/UPDATING.md
-fsr2_pass = "31bfa1159f86012c20cd8c7ec4dfaea9"
+fsr2_pass = ["31bfa1159f86012c20cd8c7ec4dfaea9"]
 camera_motion = "e6798243e1ec2757584f4282620bdf02"
 final_blit = "e9d4f58a5225108069755b3ace932627"
 smaa_prepass = [
@@ -985,10 +985,44 @@ render_size = 0x60
 max_render_size = 0x68
 display_size = 0x70
 
+[version.shaders]
+# DXBC hashes (container bytes 4..20) of the pixel shaders gi-dlss keys on; capture procedure in docs/UPDATING.md
+# two FSR 2 variants: the second also reads a render-size t7 that three dispatches fill first
+fsr2_pass = ["31bfa1159f86012c20cd8c7ec4dfaea9", "1fd69df2fc21ee334e690995f857d3e2"]
+camera_motion = "e6798243e1ec2757584f4282620bdf02"
+final_blit = "e9d4f58a5225108069755b3ace932627"
+smaa_prepass = [
+    "2a2fcb926e1110744c6402b2832af2ab",
+    "25d79a0ea44f1391cc18e805cbfaafdc",
+    "cb7767490550125da5d96ee82c08e96d",
+    "51812eccc671890df28e439f27869c74",
+]
+# world-space UI (miHoYo/UI/Base_InScene, material InSceneUI): names, titles, marks, reaction text
+world_ui = ["36dde1ffab8dfa14502626d71a9730de"]
+# FSR 2 pass: PS t-slots, RT index of the history colour it writes, cbuffer slot and byte offsets
+fsr2_color_slot = 0
+fsr2_depth_slot = 2
+fsr2_motion_slot = 3
+fsr2_previous_history_slot = 6
+fsr2_output_target = 1
+fsr2_constants_slot = 0
+fsr2_render_size_offset = 416
+fsr2_display_size_offset = 432
+fsr2_jitter_offset = 448
+# camera motion pass: _NonJitteredVP / _PreviousVP in cb0, UnityPerCamera in cb1
+motion_constants_slot = 0
+motion_view_proj_offset = 32
+motion_previous_view_proj_offset = 96
+camera_constants_slot = 1
+camera_position_offset = 80
+camera_projection_params_offset = 96
+
 [version.notes]
 source = "Patterns generated with gi_dlss_sigscan --suggest on the 7.3.0 on-disk exe; names and RVAs from the 7.3.0 dump.cs, obfuscated names mapped from 7.2.0 by signature and call graph"
 image = "The 7.3.0 on-disk exe has plaintext .text and il2cpp sections (dump.cs RVAs and file offsets line up with them); not yet compared with a running image"
-shaders = "No [version.shaders] yet: FFX_FSR2 gained mfsr2EnableSharpening, mfsr2Sharpness, m_NativeJitterOffset, m_NativeOutput and m_NativeMotionVectors, so the 7.2.0 fingerprints are unconfirmed until a trace (docs/TRACING.md)"
+shaders = "Traced live at 1600x900, FSR 2 at render scale 0.58 (928x522): camera_motion, final_blit, smaa_prepass and the first fsr2_pass hash are unchanged from 7.2.0; the game switches between the two FSR 2 variants mid-session"
+fsr2_variant = "1fd69df2 binds the 7.2.0 slots t0-t6 plus t7, a 928x522 R8G8B8A8 RT|SRV|UAV cleared and filled by three dispatches before the SMAA pre-pass; both variants carry render size, display size and jitter in cb0 c26-c28"
+world_ui = "056ee58e is gone in 7.3.0; 36dde1ff is the pixel shader of miHoYo/UI/Base_InScene with materials InSceneUI and InSceneUI_Light, images and text alike, drawn into the FSR 2 colour input between the post-process pass and the SMAA pre-pass"
 fsr2_reset_history = "FFX_FSR2.ResetHistory 0x6D2F3F0 is 13 bytes (sets m_ResetHistory = 1 and zeroes m_FrameIndex and m_JitterPhaseCount); hook PostProcessLayer.ResetHistory instead"
 render_call_site = "PostProcessLayer.Render calls FFX_FSR2.Render once, at RVA 0x6F1B816"
 jitter_call_site = "PostProcessLayer.OnPreCull calls ConfigureJitteredProjectionMatrix(camera, false) at RVA 0x6F19306 (Prepare is inlined there)"
