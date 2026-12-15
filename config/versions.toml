@@ -997,8 +997,8 @@ smaa_prepass = [
     "cb7767490550125da5d96ee82c08e96d",
     "51812eccc671890df28e439f27869c74",
 ]
-# world-space UI (miHoYo/UI/Base_InScene, material InSceneUI): names, titles, marks, reaction text
-world_ui = ["36dde1ffab8dfa14502626d71a9730de"]
+# world-space UI (Base_InScene) plus its SmoothMask variant, the enemy HP fill drawn between its draws
+world_ui = ["36dde1ffab8dfa14502626d71a9730de", "7beb30ee1c27db852281ae78dd9a96cd"]
 # FSR 2 pass: PS t-slots, RT index of the history colour it writes, cbuffer slot and byte offsets
 fsr2_color_slot = 0
 fsr2_depth_slot = 2
@@ -1022,7 +1022,7 @@ source = "Patterns generated with gi_dlss_sigscan --suggest on the 7.3.0 on-disk
 image = "The 7.3.0 on-disk exe has plaintext .text and il2cpp sections (dump.cs RVAs and file offsets line up with them); not yet compared with a running image"
 shaders = "Traced live at 1600x900, FSR 2 at render scale 0.58 (928x522): camera_motion, final_blit, smaa_prepass and the first fsr2_pass hash are unchanged from 7.2.0; the game switches between the two FSR 2 variants mid-session"
 fsr2_variant = "1fd69df2 binds the 7.2.0 slots t0-t6 plus t7, a 928x522 R8G8B8A8 RT|SRV|UAV cleared and filled by three dispatches before the SMAA pre-pass; both variants carry render size, display size and jitter in cb0 c26-c28"
-world_ui = "056ee58e is gone in 7.3.0; 36dde1ff is the pixel shader of miHoYo/UI/Base_InScene with materials InSceneUI and InSceneUI_Light, images and text alike, drawn into the FSR 2 colour input between the post-process pass and the SMAA pre-pass"
+world_ui = "056ee58e is gone in 7.3.0; 36dde1ff is the pixel shader of miHoYo/UI/Base_InScene with materials InSceneUI and InSceneUI_Light, images and text alike, drawn into the FSR 2 colour input between the post-process pass and the SMAA pre-pass; 7beb30ee is its UNITY_UI_SMOOTHMASK variant (enemy HP fill, materials SmoothMask:ImgHp and SmoothMask:ImgHp_Slider), interleaved with the HP bar background, so leaving it vanilla put the background over the fill"
 fsr2_reset_history = "FFX_FSR2.ResetHistory 0x6D2F3F0 is 13 bytes (sets m_ResetHistory = 1 and zeroes m_FrameIndex and m_JitterPhaseCount); hook PostProcessLayer.ResetHistory instead"
 render_call_site = "PostProcessLayer.Render calls FFX_FSR2.Render once, at RVA 0x6F1B816"
 jitter_call_site = "PostProcessLayer.OnPreCull calls ConfigureJitteredProjectionMatrix(camera, false) at RVA 0x6F19306 (Prepare is inlined there)"
